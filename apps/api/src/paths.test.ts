@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { dedupMatrixPath, dedupMatrixPid, isDedupMatrix, isInside, resolveInside, resolvePublicInside } from './paths.js'
+import { dedupMatrixPath, dedupMatrixPid, isDedupMatrix, isInside, postTripleFor, resolveInside, resolvePublicInside, splitName } from './paths.js'
 
 const win = process.platform === 'win32'
 
@@ -145,5 +145,40 @@ describe('dedupMatrixPid', () => {
     'other-12-3.f32',
   ])('%s → null', (name) => {
     expect(dedupMatrixPid(name)).toBeNull()
+  })
+})
+
+// sync 扫盘与上传建行共用这一个拆法；两边不一致时上传的行会被下一次 sync 当成已删除。
+describe('splitName', () => {
+  it.each([
+    ['a.png', ['a', 'png']],
+    ['a.b.png', ['a.b', 'png']],
+    ['.png', ['.png', '']],
+    ['.gitignore', ['.gitignore', '']],
+    ['.hidden.png', ['.hidden', 'png']],
+    ['noext', ['noext', '']],
+    ['a.', ['a', '']],
+  ])('%s → %o', (name, expected) => {
+    expect(splitName(name)).toEqual(expected)
+  })
+})
+
+describe('postTripleFor', () => {
+  it.each([
+    ['a.png', ['.', 'a', 'png']],
+    ['art/a.b.png', ['art', 'a.b', 'png']],
+    ['art/deep/x.webp', ['art/deep', 'x', 'webp']],
+    ['art/.hidden.png', ['art', '.hidden', 'png']],
+    ['art/noext', ['art', 'noext', '']],
+  ])('%s → %o', (rel, expected) => {
+    expect(postTripleFor(rel)).toEqual(expected)
+  })
+
+  it.each([
+    '.pictoria/x.png', // 顶层 `.` 开头：sync 整个跳过
+    '.hidden.png',
+    'art/x.png.part', // 下载器的在途文件
+  ])('%s → null（sync 不登记）', (rel) => {
+    expect(postTripleFor(rel)).toBeNull()
   })
 })

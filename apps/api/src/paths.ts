@@ -11,6 +11,7 @@
  * 包含检查（`server/src/worker/handlers.py` 的 `_resolve_inside`）。相对的覆盖值（`PICTORIA_TARGET_DIR`/`DB_PATH`/
  * `TASKS_DB_PATH`）两边都锚到仓库根，与各进程的 cwd 无关。
  */
+import type { PostTriple } from '@pictoria/db'
 import fs from 'node:fs'
 import process from 'node:process'
 import path from 'node:path'
@@ -298,4 +299,33 @@ export function isPublicLibraryPath(absPath: string): boolean {
   if (!isInside(path.resolve(absPath), path.resolve(root)))
     return false
   return resolveLibraryPath(path.relative(root, absPath)) !== null
+}
+
+/**
+ * 一个文件名 → posts 的 `(file_name, extension)`。
+ *
+ * `dot > 0` 而不是 `>= 0`：`.gitignore` 的主干是 `.gitignore`，不是空串。
+ */
+export function splitName(name: string): [string, string] {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot + 1)] : [name, '']
+}
+
+/**
+ * 库根相对路径（posix 分隔）→ posts 的 `(file_path, file_name, extension)` 三元组；sync
+ * 不会登记的路径返回 `null`。
+ *
+ * **sync 扫盘（`sync.ts`）和上传建行（`routes/post-upload.ts`）共用这一个拆法**，两边必须
+ * 逐字一致：上传建的行和下一次 sync 扫到的文件对不上号时，sync 看见的是"库里有、盘上没有"
+ * 的行和"盘上有、库里没有"的文件，删前者时连原图一起 unlink。
+ *
+ * 规则：根目录是 `'.'`；顶层以 `.` 开头的项不登记（`.pictoria` 工作目录）；任何位置的
+ * `*.part` 不登记（下载器的在途临时文件）。
+ */
+export function postTripleFor(rel: string): PostTriple | null {
+  if (rel.startsWith('.') || rel.endsWith('.part'))
+    return null
+  const slash = rel.lastIndexOf('/')
+  const [stem, extension] = splitName(rel.slice(slash + 1))
+  return [slash === -1 ? '.' : rel.slice(0, slash), stem, extension]
 }

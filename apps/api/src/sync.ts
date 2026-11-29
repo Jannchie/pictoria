@@ -14,7 +14,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { coalesceWithCooldown, yieldToEventLoop } from './event-loop.js'
 import { createLogger, type Log } from './log.js'
-import { isInside, pictoriaDir, postAbsPath, targetDir } from './paths.js'
+import { isInside, pictoriaDir, postAbsPath, postTripleFor, targetDir } from './paths.js'
 import { deletePostFiles } from './post-files.js'
 
 const defaultLog = createLogger('sync')
@@ -26,19 +26,6 @@ type FileTriple = PostTriple
 type ScanCache = Map<string, { mtimeNs: bigint, files: FileTriple[] }>
 
 let scanCache: ScanCache = new Map()
-
-/**
- * 一个文件名 → posts 的 `(file_name, extension)`。
- *
- * 上传端点（`routes/post-upload.ts`）用的也是这一个：两边拆法不一样时，上传建的行和
- * sync 扫到的文件对不上号，下一次 sync 会把那一行连同它的原图当成"已删除"抹掉、再把
- * 文件登记成另一行。
- */
-export function splitName(name: string): [string, string] {
-  const dot = name.lastIndexOf('.')
-  // `dot > 0` 而不是 `>= 0`：`.gitignore` 的主干是 `.gitignore`，不是空串。
-  return dot > 0 ? [name.slice(0, dot), name.slice(dot + 1)] : [name, '']
-}
 
 /**
  * 递归走 `root`，返回 `(相对路径, 主干, 扩展名)` 三元组。
@@ -122,10 +109,10 @@ export async function scanLibrary(root: string, { log = defaultLog }: { log?: Lo
       // 目录 mtime 没变时不必再看文件 —— 但目录项还是要列一遍才能拿到子目录。
       if (reuse || !entry.isFile())
         continue
-      if (entry.name.endsWith('.part'))
-        continue
-      const [stem, ext] = splitName(entry.name)
-      direct.push([relDir, stem, ext])
+      // 拆法（含 `*.part` 不登记）与上传共用 `paths.ts` 的 `postTripleFor`。
+      const triple = postTripleFor(relDir === '.' ? entry.name : `${relDir}/${entry.name}`)
+      if (triple)
+        direct.push(triple)
     }
 
     if (reuse) {

@@ -12,8 +12,7 @@ import { Buffer } from 'node:buffer'
 import { createPost, isImagePath } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { CREATED, errors, fail, validationError } from '../openapi.js'
-import { resolveLibraryPath, targetDir } from '../paths.js'
-import { splitName } from '../sync.js'
+import { postTripleFor, resolveLibraryPath, targetDir } from '../paths.js'
 
 /**
  * 二进制文件字段的文档元数据。单独提出来是因为 `contentMediaType` 只在 OAS 3.1
@@ -160,17 +159,13 @@ postUploadRoutes.openapi(
     const absPath = resolveLibraryPath(rel)
     if (!absPath)
       return validationError(`path is not a writable library path: ${JSON.stringify(rel)}`)
-    // 行的三元组按 sync 的拆法算（`splitName`），而且必须是 sync 扫盘时会得出的那一个 ——
-    // 否则下一次 sync 看见的是"库里有、盘上没有"的行和"盘上有、库里没有"的文件，删前者
-    // 时连原图一起 unlink。对不上号的名字在这里就拒掉，行和文件都不建：
-    // - 没有扩展名（`.png` 按 sync 的拆法是主干 `.png`、扩展名空串）；
-    // - 顶层以 `.` 开头的项（sync 整个跳过它们，见 `scanLibrary`）。
-    const relPosix = path.relative(base, absPath).split(path.sep).join('/')
-    const lastSlash = relPosix.lastIndexOf('/')
-    const dir = lastSlash === -1 ? '.' : relPosix.slice(0, lastSlash)
-    const [stem, extension] = splitName(relPosix.slice(lastSlash + 1))
-    if (relPosix.startsWith('.'))
+    // 行的三元组必须是 sync 扫盘时会得出的那一个（`postTripleFor`，两边共用）——对不上号
+    // 的名字在这里就拒掉，行和文件都不建：sync 不登记的路径（顶层 `.` 开头、`*.part`），
+    // 以及没有扩展名的（`.png` 的主干是 `.png`、扩展名空串）。
+    const triple = postTripleFor(path.relative(base, absPath).split(path.sep).join('/'))
+    if (!triple)
       return validationError(`path is not a writable library path: ${JSON.stringify(rel)}`)
+    const [dir, stem, extension] = triple
     if (!extension || !isUploadableImage(absPath))
       return validationError(`not an accepted image file: ${JSON.stringify(rel)}`)
     if (fs.existsSync(absPath))
