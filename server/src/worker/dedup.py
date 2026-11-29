@@ -1,8 +1,8 @@
 """Near-duplicate pair finding — the only compute half of dedup.
 
-The rest of ``services/dedup.py`` (loading vectors, greedy assignment, writing
-``canonical_post_id``) lives in TS now; what stayed here is the one thing that
-needs a GPU: a chunked ``X @ X.T`` over the whole library.
+Everything else about dedup (exporting the vectors, greedy assignment, writing
+``canonical_post_id``) lives in TS (``apps/api/src/dedup.ts``); what is here is
+the one thing that needs a GPU: a chunked ``X @ X.T`` over the whole library.
 
 Why the input is a *file* rather than the payload: a per-post vec0 KNN is ~1s on
 a 170k-row table, so 170k of them is infeasible (~48h, measured) — the pass needs

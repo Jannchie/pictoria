@@ -1,4 +1,4 @@
-"""``services.silva_dataset_import`` against a tiny synthetic mirror.
+"""``scripts/_silva_dataset.py`` against a tiny synthetic mirror.
 
 One shard: a parquet with three scored posts (one ``ok=false``), two images on
 disk, and a metadata archive that knows about one of them plus a stranger.
@@ -8,26 +8,34 @@ happens here on tmp_path, so the assertions are about behaviour, not mocks.
 
 from __future__ import annotations
 
+import importlib.util
 import sqlite3
-from typing import TYPE_CHECKING
+import sys
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from services.silva_dataset_import import (
-    ShardJob,
-    artist_dir,
-    build_tag_to_group,
-    copy_into_library,
-    import_shard,
-    lookup_metadata,
-    read_shard_scores,
-    safe_dir_name,
-)
+# A private module of the scripts, not of ``src/`` (it opens SQLite, which
+# ``src/`` may not), so it is loaded by path -- the same way ``test_backup_db``
+# loads its script.
+_MODULE = Path(__file__).resolve().parents[1] / "scripts" / "_silva_dataset.py"
+_spec = importlib.util.spec_from_file_location("_silva_dataset", _MODULE)
+assert _spec is not None
+assert _spec.loader is not None
+_silva_dataset = importlib.util.module_from_spec(_spec)
+sys.modules["_silva_dataset"] = _silva_dataset
+_spec.loader.exec_module(_silva_dataset)
 
-if TYPE_CHECKING:
-    from pathlib import Path
+ShardJob = _silva_dataset.ShardJob
+artist_dir = _silva_dataset.artist_dir
+build_tag_to_group = _silva_dataset.build_tag_to_group
+copy_into_library = _silva_dataset.copy_into_library
+import_shard = _silva_dataset.import_shard
+lookup_metadata = _silva_dataset.lookup_metadata
+read_shard_scores = _silva_dataset.read_shard_scores
+safe_dir_name = _silva_dataset.safe_dir_name
 
 TYPE_TO_GROUP = {"artist": 1, "character": 2, "copyright": 3, "general": 4, "meta": 5}
 

@@ -20,13 +20,14 @@ Two things about this process are deliberate and worth keeping:
   frequent and small — exactly the traffic that would sit in front of a gallery
   write and make it wait.
 
-``concurrency=1`` on the GPU queue replaces ``processors/gpu_pressure.py``: one
-batch is in VRAM at a time and the queue holds the rest, rather than the API
-process tracking pressure and shrinking batches itself.
+``concurrency=1`` on the GPU queue keeps one batch in VRAM at a time and lets
+the queue hold the rest, rather than anyone tracking GPU pressure and shrinking
+batches by hand.
 
-Importing this module has no side effects (no dotenv, no logging setup, no
-faulthandler) -- those happen in :func:`main` -- so ``tests/test_task_contracts.py``
-can read :data:`TASKS` without configuring the process.
+Importing this module has no side effects (no secrets, no logging setup, no
+PIL settings, no faulthandler) -- those happen in :func:`_configure_process` --
+so ``tests/test_task_contracts.py`` can read :data:`TASKS` without configuring
+the process.
 """
 
 from __future__ import annotations
@@ -35,13 +36,15 @@ import argparse
 import asyncio
 import faulthandler
 import logging
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cairnq import SQLiteStore, Worker
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
-from paths import DEFAULT_TARGET_DIR, target_dir, tasks_db_path
+from paths import DEFAULT_TARGET_DIR, ENV_FILE, set_root, target_dir, tasks_db_path
+from utils import configure_pil
 from worker.handlers import (
     handle_basics,
     handle_caption,
@@ -53,16 +56,21 @@ from worker.handlers import (
     handle_tagger,
     handle_text_embed,
     handle_thumbnail,
-    set_root,
 )
-from worker.importers import handle_danbooru_download, handle_danbooru_list, handle_url_download, handle_url_scan
+from worker.importers import (
+    configure_danbooru,
+    handle_danbooru_download,
+    handle_danbooru_list,
+    handle_url_download,
+    handle_url_scan,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     Handler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
-log = logging.getLogger("worker")
+log = logging.getLogger(__name__)
 
 #: Queue for background backfill. Polled at :data:`GPU_POLL_MS`, not cairnq's
 #: default 500 ms: the backfill loops submit the next batch only after the last
@@ -145,11 +153,46 @@ def _adapt(handler: Handler) -> Callable[[Any, dict[str, Any]], Awaitable[dict[s
     return run
 
 
+#: Libraries that log every HTTP request / file lock at INFO -- most visibly
+#: huggingface_hub's per-file etag HEAD requests on every model load (via
+#: httpx). Lifted to WARNING so only real problems surface.
+_NOISY_LOGGERS = ("httpx", "huggingface_hub", "urllib3", "filelock")
+
+
+def _configure_logging() -> None:
+    """The process's one logging setup: level, logger name and message on every line."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    for name in _NOISY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def _read_secrets(env_file: Path = ENV_FILE) -> None:
+    """Hand the secrets in ``server/.env`` to the code that needs them -- and nothing else.
+
+    Read with ``dotenv_values`` rather than ``load_dotenv``: loading would put
+    *every* key of the file into ``os.environ``, including a ``DB_PATH`` /
+    ``TASKS_DB_PATH`` / ``PICTORIA_TARGET_DIR`` someone wrote there. ``paths.py``
+    would then follow it while the API (which loads no dotenv) did not, and the
+    two processes would silently disagree about where the library is. So path
+    variables can only come from the real environment, and the one consumer of
+    the file -- the Danbooru importer -- gets its two values passed in.
+
+    A real environment variable still wins over the file, as it did with
+    ``load_dotenv``'s default ``override=False``.
+    """
+    values = dotenv_values(env_file) if env_file.is_file() else {}
+
+    def secret(key: str) -> str:
+        return os.environ.get(key) or values.get(key) or ""
+
+    configure_danbooru(secret("DANBOORU_API_KEY"), secret("DANBOORU_USER_NAME"))
+
+
 def _configure_process() -> None:
     """Process-wide setup, kept out of import time (see the module docstring)."""
-    # The importers need DANBOORU_API_KEY / DANBOORU_USER_NAME out of server/.env.
-    load_dotenv()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    _configure_logging()
+    _read_secrets()
+    configure_pil()
     # A native crash in this process leaves *nothing* behind by default: the GPU
     # stack is C++ and CUDA, so an access violation kills the interpreter without
     # an exception, without a traceback and without a Windows event-log entry.

@@ -31,11 +31,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
+import paths
 from paths import REPO_ROOT
 from worker import handlers, importers
-from worker.handlers import PayloadContractError
 from worker.ladder import SystemicBatchError
 from worker.main import TASKS
+from worker.payload import PayloadContractError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -162,7 +163,7 @@ def _rebase(value: Any, root: Path) -> Any:
 @pytest.fixture
 def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path.resolve()
-    monkeypatch.setattr(handlers, "_ROOT", root)
+    monkeypatch.setattr(paths, "_ROOT", root)
     return root
 
 

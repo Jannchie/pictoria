@@ -11,7 +11,8 @@ Files land where the tag importer would have put them — ``danbooru/<artist>/
 <post_id>.webp`` — so the two sources merge into one tree and dedup is a
 lookup on the post id.
 
-This module is the fetch/parse half, same split as ``worker/importers.py``: it
+A private module of the scripts (it lives here, not in ``src/``, because
+``src/`` may not open SQLite). It is the fetch/parse half, same split as ``worker/importers.py``: it
 reads the parquet, the metadata SQLite (read-only — it is **not**
 ``pictoria.sqlite``) and copies bytes into the library, then hands back rows
 in the ``posts`` table's own terms. The database write lives with the caller —
@@ -24,7 +25,7 @@ re-scoring every image on the GPU.
 from __future__ import annotations
 
 import shutil
-import sqlite3  # noqa: TID251 -- reads the external Danbooru metadata archive (read-only), never pictoria.sqlite
+import sqlite3  # the external Danbooru metadata archive (read-only), never pictoria.sqlite
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -142,7 +143,7 @@ def lookup_metadata(db_path: Path, post_ids: Iterable[int]) -> dict[int, Metadat
     try:
         for chunk in _chunks(ids, _LOOKUP_CHUNK):
             marks = ",".join("?" * len(chunk))
-            for row in con.execute(f"SELECT {cols} FROM posts WHERE id IN ({marks})", chunk):  # noqa: S608 — column list is a module constant
+            for row in con.execute(f"SELECT {cols} FROM posts WHERE id IN ({marks})", chunk):
                 post_id, rating, created_at, source, *tag_strings = row
                 out[int(post_id)] = MetadataRow(
                     post_id=int(post_id),

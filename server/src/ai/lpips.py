@@ -31,7 +31,7 @@ import onnxruntime
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
-from shared import logger
+from ai.hf_loader import load_local_first
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -99,28 +99,13 @@ ALIGN_STEPS = 26
 ALIGN_MIN_TEMPLATE = 16
 
 
-def _download(filename: str) -> str:
-    """Fetch one model file, local cache first.
-
-    Same shape and same reason as ``ai.hf_loader.load_local_first``: the hub
-    revalidates etags over the network on every call otherwise. That helper
-    takes a ``from_pretrained``-style loader, which ``hf_hub_download`` is not,
-    so the two-line retry is repeated rather than contorted.
-    """
-    try:
-        return hf_hub_download(MODEL_REPO, filename, local_files_only=True)
-    except OSError:
-        logger.info(f"LPIPS model {filename!r} not in local cache; downloading from the hub...")
-        return hf_hub_download(MODEL_REPO, filename)
-
-
 @cache
 def _sessions() -> tuple[onnxruntime.InferenceSession, onnxruntime.InferenceSession]:
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = INTRA_OP_THREADS
     providers = ["CPUExecutionProvider"]
-    feature = onnxruntime.InferenceSession(_download(FEATURE_FILE), options, providers=providers)
-    diff = onnxruntime.InferenceSession(_download(DIFF_FILE), options, providers=providers)
+    feature = onnxruntime.InferenceSession(load_local_first(hf_hub_download, MODEL_REPO, filename=FEATURE_FILE), options, providers=providers)
+    diff = onnxruntime.InferenceSession(load_local_first(hf_hub_download, MODEL_REPO, filename=DIFF_FILE), options, providers=providers)
     return feature, diff
 
 

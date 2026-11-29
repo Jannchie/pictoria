@@ -2,7 +2,7 @@
 
 gallery-dl is used purely as a multi-site metadata extractor: `gallery-dl -j`
 dumps every entry's metadata to stdout (nothing written to disk). We filter to
-images and download the new ones ourselves (httpx, into
+images and download the new ones ourselves (``download.download_file``, into
 target_dir/<category>/<creator>/). Deduping against the library and persisting
 posts + tags happen in TS -- ``worker/importers.py`` is the seam. (Original design doc:
 2026-06-03-gallery-dl-creator-fetch-design.md, retired from docs/ once
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import logging
 import re
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from shared import logger
+from download import download_file
 from utils import SUPPORTED_IMAGE_EXTS, rating_to_int, resolve_source
 
 if TYPE_CHECKING:
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
 # against real yande.re -j output: [3, "<url>", {meta}]; type 2 (Directory) is
 # ignored so each file yields exactly one entry.
 _MSG_URL = 3
+
+logger = logging.getLogger(__name__)
 
 
 _HTTP_URL = re.compile(r"^https?://", re.IGNORECASE)
@@ -50,7 +53,7 @@ def run_gallery_dl_json(url: str, *, config_path: str | None = None) -> list[tup
     # option parsing so a value like ``--exec=...`` / ``-o key=value`` can never be
     # read as a flag.
     if not _HTTP_URL.match(url):
-        logger.warning(f"gallery-dl: refusing non-http(s) url {url!r}")
+        logger.warning("gallery-dl: refusing non-http(s) url %r", url)
         return []
     cmd = [sys.executable, "-m", "gallery_dl", "-j"]
     if config_path:
@@ -59,15 +62,15 @@ def run_gallery_dl_json(url: str, *, config_path: str | None = None) -> list[tup
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
     except FileNotFoundError:
-        logger.error("gallery-dl not found; is it installed in this environment?")
+        logger.error("gallery-dl not found; is it installed in this environment?")  # noqa: TRY400 -- the message is the whole story
         return []
     if proc.returncode != 0:
-        logger.warning(f"gallery-dl failed for {url} (exit {proc.returncode}): {proc.stderr.strip()[:200]}")
+        logger.warning("gallery-dl failed for %s (exit %d): %s", url, proc.returncode, proc.stderr.strip()[:200])
         return []
     try:
         messages = json.loads(proc.stdout)
     except (json.JSONDecodeError, ValueError) as exc:
-        logger.warning(f"gallery-dl produced unparseable JSON for {url}: {exc}")
+        logger.warning("gallery-dl produced unparseable JSON for %s: %s", url, exc)
         return []
     return [
         (msg[1], msg[2])
@@ -177,6 +180,7 @@ def download_items(
     *,
     headers: dict[str, str] | None = None,
     n_worker: int = 16,
+    transport: httpx.BaseTransport | None = None,
 ) -> list[GalleryDLItem]:
     """Download each item's direct URL into save_dir/<file_name>.<extension>.
 
@@ -184,23 +188,26 @@ def download_items(
     curl UA (enough for Booru CDNs). Returns the successfully downloaded items
     — callers must persist only these, so a failed download never produces a
     DB row without a file on disk (it stays "new" and is retried next run).
+
+    Every transfer goes through :func:`download.download_file` (atomic
+    ``.part`` + rename, retries, ``Content-Length`` check) on one shared client,
+    so connections are reused across the batch. ``transport`` is for tests.
     """
     save_dir.mkdir(parents=True, exist_ok=True)
     hdrs = {**_DL_HEADERS, **(headers or {})}
 
-    def _one(item: GalleryDLItem) -> None:
-        target = save_dir / f"{item.file_name}.{item.extension}"
-        resp = httpx.get(item.download_url, headers=hdrs, follow_redirects=True, timeout=60.0)
-        resp.raise_for_status()
-        target.write_bytes(resp.content)
-
     ok: list[GalleryDLItem] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=n_worker) as ex:
-        futures = {ex.submit(_one, it): it for it in items}
+    with (
+        httpx.Client(headers=hdrs, follow_redirects=True, timeout=60.0, transport=transport) as client,
+        concurrent.futures.ThreadPoolExecutor(max_workers=n_worker) as ex,
+    ):
+        futures = {ex.submit(download_file, client, it.download_url, save_dir / f"{it.file_name}.{it.extension}"): it for it in items}
         for fut in concurrent.futures.as_completed(futures):
             try:
-                fut.result()
+                status = fut.result()
+            except Exception:
+                logger.exception("gallery-dl download raised")
+                continue
+            if status == "downloaded":
                 ok.append(futures[fut])
-            except Exception as exc:
-                logger.warning(f"gallery-dl download failed: {exc}")
     return ok

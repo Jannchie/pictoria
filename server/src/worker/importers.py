@@ -27,13 +27,12 @@ mid-download.
 from __future__ import annotations
 
 import asyncio
-import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from paths import pictoria_dir
+from paths import library_root, pictoria_dir, resolve_inside
 from utils import SUPPORTED_IMAGE_EXTS
-from worker.handlers import _resolve_inside, library_root
+from worker.payload import FieldTypes, require
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,16 +46,26 @@ if TYPE_CHECKING:
 #: request would reset them and walk straight into a 429.
 _danbooru_client: Any = None
 
+#: ``(api_key, user_name)`` for the Danbooru API, handed over once by
+#: ``worker.main`` from ``server/.env`` (:func:`configure_danbooru`). Passed in
+#: rather than read from ``os.environ``: the worker no longer loads the file into
+#: the environment, so a path variable in it cannot reach ``paths.py``.
+_danbooru_credentials: tuple[str, str] = ("", "")
+
+
+def configure_danbooru(api_key: str, user_name: str) -> None:
+    """Set the Danbooru credentials the (lazily built) client will use."""
+    global _danbooru_credentials, _danbooru_client  # noqa: PLW0603 — process-wide config, set once at startup
+    _danbooru_credentials = (api_key, user_name)
+    _danbooru_client = None
+
 
 def _get_danbooru_client() -> Any:
-    global _danbooru_client  # noqa: PLW0603 — process-wide singleton, same as the old app.state one
+    global _danbooru_client  # noqa: PLW0603 — process-wide singleton
     if _danbooru_client is None:
         from danbooru import DanbooruClient  # noqa: PLC0415  # lazy: pulls httpx
 
-        _danbooru_client = DanbooruClient(
-            os.environ.get("DANBOORU_API_KEY", ""),
-            os.environ.get("DANBOORU_USER_NAME", ""),
-        )
+        _danbooru_client = DanbooruClient(*_danbooru_credentials)
     return _danbooru_client
 
 
@@ -166,13 +175,18 @@ async def handle_danbooru_list(payload: dict[str, Any]) -> dict[str, Any]:
     sees. The pagination stopper is the subtle part — see
     :func:`_settled_page_stopper`.
     """
+    require(
+        payload,
+        {"tags": str, "filePathStr": str, "importedIds": list, "typeToGroupId": dict, "limit": int, "fullScan": bool},
+        where="danbooru-list",
+    )
     client = _get_danbooru_client()
     tags = payload["tags"]
     file_path_str = payload["filePathStr"]
     imported_ids = set(payload["importedIds"])
     type_to_group_id = payload["typeToGroupId"]
-    limit = int(payload["limit"])
-    full_scan = bool(payload["fullScan"])
+    limit = payload["limit"]
+    full_scan = payload["fullScan"]
 
     stopper = None if full_scan else _settled_page_stopper(imported_ids)
     early_stopped = False
@@ -212,6 +226,23 @@ async def handle_danbooru_list(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+#: ``DanbooruDownloadItem`` in ``tasks.ts``.
+_DANBOORU_DOWNLOAD_ITEM: dict[str, FieldTypes] = {"fileUrl": str, "fileSize": int, "fileName": str, "extension": str}
+
+#: ``GalleryDLItem`` in ``tasks.ts``. ``publishedAt`` is ``string | null``.
+_GALLERY_DL_ITEM: dict[str, FieldTypes] = {
+    "downloadUrl": str,
+    "fileName": str,
+    "extension": str,
+    "source": str,
+    "category": str,
+    "creator": str,
+    "rating": int,
+    "publishedAt": (str, type(None)),
+    "tagsByCategory": dict,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class _DownloadTarget:
     """A payload item as ``DanbooruClient.download_posts`` sees it.
@@ -240,9 +271,12 @@ async def handle_danbooru_download(payload: dict[str, Any]) -> dict[str, Any]:
     landed: that is how a chunk whose bytes landed but whose rows never got
     persisted (the API died between the two) heals on the next run.
     """
+    require(payload, {"items": list, "saveDir": str}, where="danbooru-download")
+    for i, it in enumerate(payload["items"]):
+        require(it, _DANBOORU_DOWNLOAD_ITEM, where=f"items[{i}]")
     # Same containment rule as every other payload path: the importer writes
     # files, and a ``saveDir`` outside the library is not somewhere it may.
-    save_dir = _resolve_inside(payload["saveDir"])
+    save_dir = resolve_inside(payload["saveDir"])
 
     # off-loop: a mkdir on a cold network path is not free, and this handler's
     # event loop is also renewing the task lease.
@@ -253,7 +287,7 @@ async def handle_danbooru_download(payload: dict[str, Any]) -> dict[str, Any]:
             id=int(it["fileName"]),
             file_url=it["fileUrl"],
             file_ext=it["extension"],
-            file_size=int(it["fileSize"]),
+            file_size=it["fileSize"],
             file_name=it["fileName"],
         )
         for it in payload["items"]
@@ -303,6 +337,7 @@ async def handle_url_scan(payload: dict[str, Any]) -> dict[str, Any]:
     """
     from services.gallery_dl_import import parse_entry, run_gallery_dl_json  # noqa: PLC0415
 
+    require(payload, {"url": str}, where="url-scan")
     url = payload["url"]
     raw = await asyncio.to_thread(run_gallery_dl_json, url, config_path=_gallery_dl_conf(library_root()))
 
@@ -338,11 +373,14 @@ async def handle_url_download(payload: dict[str, Any]) -> dict[str, Any]:
     """
     from services.gallery_dl_import import GalleryDLItem, build_tag_to_group, download_items  # noqa: PLC0415
 
+    require(payload, {"items": list, "saveDir": str, "filePathStr": str, "typeToGroupId": dict}, where="url-download")
     raw_items = payload["items"]
     if not raw_items:
         return {"rows": [], "downloaded": 0, "failed": 0}
+    for i, r in enumerate(raw_items):
+        require(r, _GALLERY_DL_ITEM, where=f"items[{i}]")
 
-    save_dir = _resolve_inside(payload["saveDir"])
+    save_dir = resolve_inside(payload["saveDir"])
     file_path_str = payload["filePathStr"]
     type_to_group_id = payload["typeToGroupId"]
 

@@ -26,14 +26,18 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from paths import pictoria_dir
+from paths import library_root, pictoria_dir, resolve_inside
 from worker.codec import decode_vector, encode_vector
 from worker.ladder import SystemicBatchError, classify, run_with_fallback
+from worker.payload import NUMBER, FieldTypes, require
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-log = logging.getLogger("worker.handlers")
+log = logging.getLogger(__name__)
+
+#: ``ScoreItem`` in ``tasks.ts``.
+_SCORE_ITEM: dict[str, FieldTypes] = {"postId": int, "embedding": str}
 
 
 async def handle_silva(payload: dict[str, Any]) -> dict[str, Any]:
@@ -58,6 +62,7 @@ async def handle_silva(payload: dict[str, Any]) -> dict[str, Any]:
     # 用加载权重的那张表本身校验，而不是手抄一份名单：payload 跨进程而来，是输入
     # 不是常量，任意字符串不能进文件系统路径。手抄的那份会是又一处要同步的地方，
     # 漏掉的表现是任务提交成功、worker 运行时才拒。
+    require(payload, {"scorer": str, "items": list}, where="silva")
     scorer = payload["scorer"]
     if scorer not in REPO_IDS:
         msg = f"unknown scorer: {scorer!r}"
@@ -66,6 +71,8 @@ async def handle_silva(payload: dict[str, Any]) -> dict[str, Any]:
     items = payload["items"]
     if not items:
         return {"scores": []}
+    for i, item in enumerate(items):
+        require(item, _SCORE_ITEM, where=f"items[{i}]")
 
     # Stacked into one [N, 1152] array rather than handed over as a list of
     # arrays: that is the shape the head wants anyway, and it makes the width
@@ -81,87 +88,8 @@ async def handle_silva(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-#: Root every payload path must live under. Set once by ``main.py``; a handler
-#: refuses to touch anything outside it.
-#:
-#: The payload crosses a process boundary through a database, so a path in it is
-#: *input* — the same reason ``server/images.py`` resolves inside ``target_dir``
-#: before serving a file. Nothing today writes a hostile path, and that is
-#: exactly when the check is cheap to add.
-_ROOT: Path | None = None
-
-
-def set_root(root: Path) -> None:
-    global _ROOT  # noqa: PLW0603 — process-wide config, set once at startup
-    _ROOT = root.resolve()
-
-
-def library_root() -> Path:
-    """The configured library root. Raises if ``set_root`` never ran.
-
-    This is the root the process was *started with* (``--target_dir`` can
-    override the env var). Anything laid out under it goes through
-    ``paths.pictoria_dir(library_root())`` -- the layout itself lives only in
-    ``paths.py``.
-    """
-    if _ROOT is None:
-        msg = "worker root not configured"
-        raise RuntimeError(msg)
-    return _ROOT
-
-
-class PayloadContractError(TypeError):
-    """A payload that does not match ``packages/contracts/src/tasks.ts``.
-
-    Raised *before* any per-item work, so it fails the whole task instead of
-    coming back as per-item ``failures``. That distinction is the point: TS
-    writes failures into ``post_process_failures``, a permanent blacklist, and a
-    renamed field is a bug in the code, not in the images -- one deploy with a
-    typo must not blacklist every post the scheduler offers.
-
-    A ``TypeError`` rather than a ``ValueError`` on purpose: the per-item paths
-    below catch ``ValueError`` (an escaping path), and a contract error must
-    never be swallowed by one of those.
-    """
-
-
-#: A contract field's accepted JSON type(s), as Python types.
-FieldTypes = type | tuple[type, ...]
-
-
-def _require(item: object, fields: dict[str, FieldTypes], *, where: str) -> None:
-    """Check ``item`` carries every contract field with the right JSON type.
-
-    ``bool`` is a subclass of ``int`` in Python, so an ``int`` field rejects
-    booleans explicitly -- ``{"postId": true}`` is a contract error, not post 1.
-    Extra keys are allowed: an additive change on the TS side must not take the
-    worker down before it is redeployed.
-    """
-    if not isinstance(item, dict):
-        msg = f"{where}: expected an object, got {type(item).__name__}"
-        raise PayloadContractError(msg)
-    for key, expected in fields.items():
-        if key not in item:
-            msg = f"{where}: missing field {key!r}"
-            raise PayloadContractError(msg)
-        value = item[key]
-        accepted = expected if isinstance(expected, tuple) else (expected,)
-        if not isinstance(value, accepted) or (isinstance(value, bool) and bool not in accepted):
-            msg = f"{where}: field {key!r} has type {type(value).__name__}"
-            raise PayloadContractError(msg)
-
-
 #: ``ImageItem`` in ``tasks.ts``.
 _IMAGE_ITEM: dict[str, FieldTypes] = {"postId": int, "path": str}
-
-
-def _resolve_inside(raw: str) -> Path:
-    path = Path(raw).resolve()
-    root = library_root()
-    if not path.is_relative_to(root):
-        msg = f"path escapes the library root: {raw}"
-        raise ValueError(msg)
-    return path
 
 
 def _contain_batch(
@@ -176,7 +104,7 @@ def _contain_batch(
 
     ``check`` runs over the *whole* batch before any path is resolved: a missing
     or mistyped field must fail the task, never land half the batch in
-    ``failures`` (see ``PayloadContractError``). Only then is each of the item's
+    ``failures`` (see ``worker.payload.PayloadContractError``). Only then is each of the item's
     ``paths`` resolved inside the library root; one escaping is a per-item
     failure ``{**failure_ids(item), "error"}``, which TS blacklists.
 
@@ -195,7 +123,7 @@ def _contain_batch(
     missing = 0
     for item in batch:
         try:
-            resolved = tuple(_resolve_inside(raw) for raw in paths(item))
+            resolved = tuple(resolve_inside(raw) for raw in paths(item))
         except ValueError as exc:
             failures.append({**failure_ids(item), "error": str(exc)})
             continue
@@ -227,7 +155,7 @@ def _resolve_items(
     """
     kept, failures = _contain_batch(
         items_in,
-        check=lambda i, item: _require(item, _IMAGE_ITEM, where=f"items[{i}]"),
+        check=lambda i, item: require(item, _IMAGE_ITEM, where=f"items[{i}]"),
         paths=lambda item: (item["path"],),
         failure_ids=lambda item: {"postId": item["postId"]},
         drop_missing="item(s) no longer on disk",
@@ -267,6 +195,7 @@ async def handle_tagger(payload: dict[str, Any]) -> dict[str, Any]:
     produced these rows, instead of holding a second copy of the model name that
     could drift from the weights this process loaded.
     """
+    require(payload, {"items": list}, where="tagger")
     items_in = payload["items"]
     if not items_in:
         return {"results": [], "failures": []}
@@ -304,6 +233,7 @@ async def handle_embedding(payload: dict[str, Any]) -> dict[str, Any]:
     that exception was measured away: at the real batch size the queue round
     trip costs ~12 ms against seconds of GPU encoding.
     """
+    require(payload, {"items": list}, where="embedding")
     items_in = payload["items"]
     if not items_in:
         return {"embeddings": [], "failures": []}
@@ -338,7 +268,12 @@ async def handle_dedup(payload: dict[str, Any]) -> dict[str, Any]:
     """
     from worker.dedup import find_near_pairs, load_matrix  # noqa: PLC0415  # lazy: pulls torch
 
-    path = _resolve_inside(payload["matrixPath"])
+    require(
+        payload,
+        {"matrixPath": str, "count": int, "dim": int, "threshold": NUMBER, "chunkSize": int},
+        where="dedup",
+    )
+    path = resolve_inside(payload["matrixPath"])
     count = int(payload["count"])
     dim = int(payload["dim"])
     if count < 2:  # noqa: PLR2004
@@ -369,9 +304,9 @@ def _resolve_pairs(
     """
 
     def check(i: int, item: Any) -> None:
-        _require(item, {"a": dict, "b": dict}, where=f"pairs[{i}]")
-        _require(item["a"], _IMAGE_ITEM, where=f"pairs[{i}].a")
-        _require(item["b"], _IMAGE_ITEM, where=f"pairs[{i}].b")
+        require(item, {"a": dict, "b": dict}, where=f"pairs[{i}]")
+        require(item["a"], _IMAGE_ITEM, where=f"pairs[{i}].a")
+        require(item["b"], _IMAGE_ITEM, where=f"pairs[{i}].b")
 
     kept, failures = _contain_batch(
         pairs_in,
@@ -426,6 +361,7 @@ async def handle_lpips_verify(payload: dict[str, Any]) -> dict[str, Any]:
     stores these numbers rather than a verdict so that retuning costs no
     recomputation (§D1's spirit: the worker computes, TS decides).
     """
+    require(payload, {"pairs": list}, where="lpips-verify")
     pairs_in = payload["pairs"]
     if not pairs_in:
         return {"results": [], "failures": []}
@@ -451,6 +387,7 @@ async def handle_text_embed(payload: dict[str, Any]) -> dict[str, Any]:
     touches torch, and the TS side is the one place that must not. They are
     constants once the model is loaded, so this costs a float each way.
     """
+    require(payload, {"prompt": str}, where="text-embed")
     prompt = payload["prompt"]
 
     from ai.siglip_embed import calculate_text_features, get_logit_scale_bias  # noqa: PLC0415  # lazy: defer the ML stack
@@ -470,16 +407,17 @@ async def handle_thumbnail(payload: dict[str, Any]) -> dict[str, Any]:
     A 0-byte or otherwise corrupt original makes PIL raise
     ``UnidentifiedImageError`` (or ``OSError`` for a truncated file). That is a
     *data* condition, not a server fault, so it comes back as ``ok: false`` and
-    the HTTP layer turns it into a 404 — same as the Litestar path did.
+    the HTTP layer turns it into a 404.
     """
     from PIL import UnidentifiedImageError  # noqa: PLC0415  # lazy: PIL is not free to import
 
     from utils import create_thumbnail  # noqa: PLC0415
 
-    original = _resolve_inside(payload["originalPath"])
+    require(payload, {"originalPath": str, "thumbnailPath": str}, where="thumbnail")
+    original = resolve_inside(payload["originalPath"])
     # Thumbnails live under ``.pictoria/thumbnails`` inside the library root,
     # so they pass the same escape guard the originals do.
-    thumbnail = _resolve_inside(payload["thumbnailPath"])
+    thumbnail = resolve_inside(payload["thumbnailPath"])
     thumbnail.parent.mkdir(parents=True, exist_ok=True)
     try:
         await asyncio.to_thread(create_thumbnail, original, thumbnail)
@@ -537,7 +475,7 @@ async def handle_rotate(payload: dict[str, Any]) -> dict[str, Any]:
 
     Rewrites the original, rebuilds its thumbnail, and returns the columns that
     change with it. ``sha256`` hashes the *encoded bytes on disk* — the same
-    domain every other writer uses (``processors/basics.py``) — rather than the
+    domain every other writer uses (:func:`_compute_basics`) — rather than the
     decoded pixel buffer; mixing the two would quietly break dedup.
 
     Lossless where the format allows and atomic everywhere: ``transpose`` moves
@@ -553,9 +491,10 @@ async def handle_rotate(payload: dict[str, Any]) -> dict[str, Any]:
 
     from utils import calculate_arthash, calculate_sha256, create_thumbnail_by_image  # noqa: PLC0415
 
-    original = _resolve_inside(payload["originalPath"])
-    thumbnail = _resolve_inside(payload["thumbnailPath"])
-    clockwise = bool(payload["clockwise"])
+    require(payload, {"originalPath": str, "thumbnailPath": str, "clockwise": bool}, where="rotate")
+    original = resolve_inside(payload["originalPath"])
+    thumbnail = resolve_inside(payload["thumbnailPath"])
+    clockwise = payload["clockwise"]
 
     def _rotate() -> dict[str, Any]:
         with Image.open(original) as src:
@@ -590,12 +529,13 @@ async def handle_rotate(payload: dict[str, Any]) -> dict[str, Any]:
 async def handle_caption(payload: dict[str, Any]) -> dict[str, Any]:
     """Caption one image with OpenAI.
 
-    The key lives in ``<target_dir>/.pictoria/OPENAI_API_KEY`` — the same file
-    ``bootstrap.prepare_openai_api`` reads. Absent key comes back as
+    The key lives in ``<target_dir>/.pictoria/OPENAI_API_KEY`` (never in
+    ``server/.env``; ``.pictoria/`` is what the API refuses to serve). Absent key comes back as
     ``configured: false`` rather than an exception: "not set up" is a 400 the
     HTTP layer words for itself, not a worker failure to retry.
     """
-    image = _resolve_inside(payload["imagePath"])
+    require(payload, {"imagePath": str}, where="caption")
+    image = resolve_inside(payload["imagePath"])
     key_file = pictoria_dir(library_root()) / "OPENAI_API_KEY"
     if not key_file.is_file():
         return {"configured": False, "caption": ""}
@@ -611,7 +551,7 @@ async def handle_caption(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 #: ``BasicsItem`` in ``tasks.ts``. Checked for the whole batch before any image
-#: is opened -- see ``PayloadContractError``.
+#: is opened -- see ``worker.payload.PayloadContractError``.
 _BASICS_ITEM: dict[str, FieldTypes] = {
     "postId": int,
     "path": str,
@@ -643,11 +583,10 @@ def _basics_pool() -> ThreadPoolExecutor:
 def _compute_basics(item: dict[str, Any], path: Path, thumb_path: Path) -> dict[str, Any]:
     """One image, one decode: sha256 / arthash / dimensions / palette / thumbnail.
 
-    Ported from ``processors/basics.py::_compute_basics_for``. The five outputs
-    stay bundled because they all ride the same file open + PIL decode —
+    The five outputs stay bundled because they all ride the same file open + PIL decode —
     splitting them would decode the same image up to four times.
 
-    ``item`` has passed :func:`_require` and both paths ``_resolve_inside``, so
+    ``item`` has passed :func:`~worker.payload.require` and both paths ``resolve_inside``, so
     nothing here can fail on the payload's shape -- only on the file.
     """
     from PIL import Image  # noqa: PLC0415
@@ -714,7 +653,7 @@ def _resolve_basics(
     """
     kept, failures = _contain_batch(
         items,
-        check=lambda i, item: _require(item, _BASICS_ITEM, where=f"items[{i}]"),
+        check=lambda i, item: require(item, _BASICS_ITEM, where=f"items[{i}]"),
         paths=lambda item: (item["path"], item["thumbnailPath"]),
         failure_ids=lambda item: {"postId": item["postId"]},
         drop_missing=None,
@@ -729,7 +668,7 @@ async def handle_basics(payload: dict[str, Any]) -> dict[str, Any]:
 
     * **Contract** -- every item is checked against ``BasicsItem`` before any
       file is opened. A missing or mistyped field raises
-      :class:`PayloadContractError` and fails the whole task: no rows, no
+      :class:`~worker.payload.PayloadContractError` and fails the whole task: no rows, no
       failures, nothing blacklisted. cairnq records it, and the batch is offered
       again once the code is fixed.
     * **Containment** -- a path outside the library root is a per-item failure,
@@ -751,6 +690,7 @@ async def handle_basics(payload: dict[str, Any]) -> dict[str, Any]:
     The thumbnail path arrives in the payload (TS's ``thumbnailPathFor``), as it
     does for ``thumbnail`` and ``rotate``: thumbnail layout is TS knowledge.
     """
+    require(payload, {"items": list}, where="basics")
     resolved, failures = _resolve_basics(payload["items"])
     rows: list[dict[str, Any]] = []
     if not resolved:

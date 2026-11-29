@@ -40,8 +40,9 @@ for _stream in (sys.stdout, sys.stderr):
 SERVER_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SERVER_ROOT / "src"))
 
+from _silva_dataset import list_shard_images, lookup_metadata
+
 from paths import db_path
-from services.silva_dataset_import import list_shard_images, lookup_metadata
 
 DEFAULT_TAGS_FILE = SERVER_ROOT.parent / "scripts" / "tags.txt"
 

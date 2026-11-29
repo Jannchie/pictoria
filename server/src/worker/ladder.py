@@ -1,10 +1,7 @@
 """Decode, then forward: the per-image failure policy and the OOM ladder.
 
-Lifted out of ``processors/common.py`` so the worker does not import the ``db``
-package for it. That module pulls in ``FailureRepo`` at import time, and §D1
-says this process opens no connection to ``pictoria.sqlite`` at all — an import
-that *could* write is the first crack in a rule whose whole value is that it has
-no exceptions.
+§D1 says this process opens no connection to ``pictoria.sqlite`` at all, so
+nothing here records a failure itself.
 
 Failures come back as **data** instead of being written here. The caller (TS)
 decides what a failure means, because the caller owns the database — and for

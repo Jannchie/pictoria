@@ -6,6 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import httpx
+
 from services import gallery_dl_import as gdl
 from utils import resolve_source
 
@@ -155,31 +157,28 @@ def test_build_tag_to_group_empty_for_kemono() -> None:
     assert gdl.build_tag_to_group(_item(tags_by_category={}), type_to_group) == {}
 
 
-def test_download_items_writes_files(tmp_path, monkeypatch) -> None:
-    class _FakeResp:
-        content = b"\x89PNG\r\n"
-
-        def raise_for_status(self) -> None:
-            """No-op: the fake response is always OK."""
-
-    monkeypatch.setattr(gdl.httpx, "get", lambda *a, **k: _FakeResp())
+def test_download_items_writes_files(tmp_path) -> None:
+    body = b"\x89PNG\r\n"
+    transport = httpx.MockTransport(lambda _req: httpx.Response(200, content=body))
     items = [_item(download_url="https://f/1.jpg", file_name="1", extension="jpg"),
              _item(download_url="https://f/2.png", file_name="2", extension="png")]
-    ok = gdl.download_items(items, tmp_path)
-    assert (tmp_path / "1.jpg").read_bytes() == b"\x89PNG\r\n"
+    ok = gdl.download_items(items, tmp_path, transport=transport)
+    assert (tmp_path / "1.jpg").read_bytes() == body
     assert (tmp_path / "2.png").exists()
     # as_completed yields in finish order, so compare as a set.
     assert sorted(it.file_name for it in ok) == ["1", "2"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["1.jpg", "2.png"]  # no .part left
 
 
-def test_download_items_excludes_failures(tmp_path, monkeypatch) -> None:
-    def boom(*a, **k):
-        raise RuntimeError("network")
+def test_download_items_excludes_failures(tmp_path) -> None:
+    def boom(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("network", request=req)
 
-    monkeypatch.setattr(gdl.httpx, "get", boom)
     ok = gdl.download_items(
-        [_item(download_url="https://f/1.jpg", file_name="1", extension="jpg")], tmp_path)
+        [_item(download_url="https://f/1.jpg", file_name="1", extension="jpg")], tmp_path,
+        transport=httpx.MockTransport(boom))
     assert ok == []
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_run_gallery_dl_json_ends_options_before_url(monkeypatch) -> None:

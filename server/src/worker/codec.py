@@ -3,7 +3,7 @@
 The TS twin is ``packages/contracts/src/codec.ts`` — read that file for *why*
 this is base64'd raw float32 rather than a JSON array of numbers (体积 3.4x,
 plus decimal round-tripping is lossy in a way that shows up as last-digit
-score drift). The fixture in ``test_codec.py`` and the one in
+score drift). The fixture in ``tests/test_worker_codec.py`` and the one in
 ``codec.test.ts`` are the same seven numbers and the same base64 string, so a
 change to byte order or encoding on either side turns both red.
 """

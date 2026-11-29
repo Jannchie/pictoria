@@ -10,6 +10,7 @@ import pytest
 import torch
 from PIL import Image, PngImagePlugin
 
+import paths
 from worker import handlers
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ def _corner_image() -> Image.Image:
 @pytest.fixture
 def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path.resolve()
-    monkeypatch.setattr(handlers, "_ROOT", root)
+    monkeypatch.setattr(paths, "_ROOT", root)
     return root
 
 

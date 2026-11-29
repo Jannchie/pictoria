@@ -12,9 +12,11 @@ from typing import Literal, Protocol
 import httpx
 from pydantic import BaseModel, HttpUrl
 
+from download import RATE_LIMITED, download_file
+
 DownloadStatus = Literal["downloaded", "skipped", "failed"]
 
-logger = getLogger("danbooru")
+logger = getLogger(__name__)
 
 # Danbooru's /posts.json can be slow under load (tag-string queries, cold
 # caches). The httpx default of 5s reliably times out tag pages like
@@ -54,9 +56,6 @@ _API_INTERVAL_MAX = 0.25
 # schedule it has to be tuned against, and both are constructor parameters of
 # the gate that owns them.
 _MAX_THROTTLE_SECONDS = 120.0
-
-# The two statuses donmai.us uses to turn us away, on both the API and the CDN.
-_RATE_LIMITED = (httpx.codes.FORBIDDEN, httpx.codes.TOO_MANY_REQUESTS)
 
 
 class _Throttle:
@@ -309,7 +308,7 @@ class DanbooruClient:
             # tag failure. Bounded by the deadline, not by `attempt` — see
             # _MAX_THROTTLE_SECONDS. The sleep happens in the next iteration's
             # wait(), which report_blocked has already parked past the cooldown.
-            if resp.status_code in _RATE_LIMITED:
+            if resp.status_code in RATE_LIMITED:
                 delay = self._api_throttle.report_blocked()
                 logger.warning(
                     "Danbooru GET %s rate-limited (HTTP %d); cooling down %.1fs",
@@ -397,122 +396,31 @@ class DanbooruClient:
         return all_posts
 
     def download_image(self, post: Downloadable, target_dir: str, retries: int = 3) -> DownloadStatus:
+        """Fetch one post's original to ``<target_dir>/<id>.<ext>`` through the CDN gate.
+
+        The transfer itself is :func:`download.download_file`: atomic ``.part``
+        + rename, verified against the API-reported ``file_size``, content
+        retries charged separately from rate-limit waits (see
+        ``_MAX_THROTTLE_SECONDS``).
+        """
         if post.file_url is None:
             return "failed"
-        url = str(post.file_url)
-        post_id: int = post.id
-        ext = post.file_ext
-        file_path = Path(target_dir) / f"{post_id}.{ext}"
+        file_path = Path(target_dir) / f"{post.id}.{post.file_ext}"
         if file_path.exists():
             logger.debug("File %s already exists, skipping", file_path)
             return "skipped"
-        # Stream into a .part temp file and publish with an atomic rename only
-        # after the byte count matches the API-reported original size. A dropped
-        # connection or killed process can therefore never leave a half-written
-        # file at the final path — which the exists() check above would treat
-        # as done forever (the source of permanently-truncated library images).
-        part_path = file_path.with_name(file_path.name + ".part")
-        # Two budgets, not one. `attempt` counts attempts that actually told us
-        # something about this file (a truncated body, a 5xx, a dropped
-        # connection); the deadline covers the times the CDN turned us away
-        # before we learned anything — see _MAX_THROTTLE_SECONDS.
-        started = time.monotonic()
-        deadline = self._cdn_throttle.patience_deadline()
-        attempt = 0
-        while attempt < retries:
-            self._cdn_throttle.wait()
-            outcome = self._download_attempt(post, url, part_path, attempt, retries)
-            if outcome == "throttled":
-                delay = self._cdn_throttle.report_blocked()
-                logger.warning("Post %s rate-limited; cooling down %.1fs", post_id, delay)
-                if self._cdn_throttle.out_of_patience(deadline):
-                    break
-                continue
-            attempt += 1
-            if outcome == "retry":
-                continue
-            if outcome == "failed":
-                break
-            part_path.replace(file_path)  # atomic publish of a verified file
-            self._cdn_throttle.report_ok()
-            logger.info("Successfully downloaded post %s", post_id)
-            return "downloaded"
-        part_path.unlink(missing_ok=True)  # don't leave a stale temp file behind
-        logger.warning(
-            "Gave up on post %s after %d content attempts and %.0fs elapsed",
-            post_id,
-            attempt,
-            time.monotonic() - started,
+        status = download_file(
+            self.client,
+            str(post.file_url),
+            file_path,
+            expected_size=post.file_size,
+            retries=retries,
+            gate=self._cdn_throttle,
+            label=f"Post {post.id}",
         )
-        return "failed"
-
-    def _download_attempt(
-        self,
-        post: Downloadable,
-        url: str,
-        part_path: Path,
-        attempt: int,
-        retries: int,
-    ) -> Literal["ok", "retry", "throttled", "failed"]:
-        """One streaming GET into ``part_path``, verified against ``post.file_size``.
-
-        Reports what happened; the caller owns the cool-down bookkeeping.
-        ``throttled`` is distinct from ``retry`` — see ``_MAX_THROTTLE_SECONDS``.
-        ``attempt`` is the content-attempt counter, so it deliberately does not
-        move while we're only being turned away.
-        """
-        post_id = post.id
-        try:
-            logger.debug("Downloading post %s, attempt %d/%d", post_id, attempt + 1, retries)
-            with self.client.stream("GET", url) as response:
-                status = response.status_code
-                # 403/429 = CDN rate-limit. Park the whole pool, retry.
-                if status in _RATE_LIMITED:
-                    response.read()
-                    return "throttled"
-                # Other 4xx (404/410/...) = permanent, don't waste retries.
-                if httpx.codes.BAD_REQUEST <= status < httpx.codes.INTERNAL_SERVER_ERROR:
-                    logger.warning("Post %s HTTP %d; not retryable", post_id, status)
-                    return "failed"
-                response.raise_for_status()
-                written = 0
-                with part_path.open("wb") as f:
-                    for chunk in response.iter_bytes():
-                        f.write(chunk)
-                        written += len(chunk)
-        except httpx.HTTPStatusError as exc:
-            logger.warning(
-                "Post %s server error %d on attempt %d/%d",
-                post_id,
-                exc.response.status_code,
-                attempt + 1,
-                retries,
-            )
-            return "retry"
-        except httpx.RequestError as exc:
-            logger.warning(
-                "Post %s network error on attempt %d/%d: %s",
-                post_id,
-                attempt + 1,
-                retries,
-                exc,
-            )
-            return "retry"
-        # End-to-end truncation check: file_url serves the original file, whose
-        # exact byte size the API reports in `file_size`. A short body that
-        # slipped past the transport layer (e.g. a connection torn down at a
-        # chunk boundary) is caught here.
-        if post.file_size and written != post.file_size:
-            logger.warning(
-                "Post %s truncated: got %d of %d bytes (attempt %d/%d); retrying",
-                post_id,
-                written,
-                post.file_size,
-                attempt + 1,
-                retries,
-            )
-            return "retry"
-        return "ok"
+        if status == "downloaded":
+            logger.info("Successfully downloaded post %s", post.id)
+        return status
 
     def download_posts(
         self,

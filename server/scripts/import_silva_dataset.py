@@ -50,8 +50,9 @@ for _stream in (sys.stdout, sys.stderr):
 SERVER_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SERVER_ROOT / "src"))
 
+from _silva_dataset import LIBRARY_DIR, ShardJob, import_shard
+
 from paths import db_path, target_dir
-from services.silva_dataset_import import LIBRARY_DIR, ShardJob, import_shard
 
 #: ``scorer`` value in ``post_aesthetic_scores`` — the ``ScorerSpec`` name.
 SILVA_SCORER = "silva"

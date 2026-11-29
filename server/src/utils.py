@@ -1,11 +1,13 @@
 """Pure utilities: hashing, arthash, thumbnails, small converters.
 
-File walking moved to the TS side (`apps/api/src/sync.ts`) and WDTagger
-persistence with it; what is left here is called from the cairnq handlers.
+File walking lives on the TS side (`apps/api/src/sync.ts`); what is here is
+called from the cairnq handlers and importers. :func:`configure_pil` is the
+process's PIL setup.
 """
 
 import base64
 import hashlib
+import logging
 import warnings
 from pathlib import Path
 
@@ -13,25 +15,34 @@ from arthash import Codec
 from arthash import encode as arthash_encode
 from PIL import Image, ImageFile
 
-from shared import logger
+logger = logging.getLogger(__name__)
 
 # PIL emits a UserWarning ("Corrupt EXIF data. Expecting to read N bytes but
 # only got M") when a JPEG/TIFF has a malformed EXIF block. PIL recovers and
 # decodes the image fine, so this is pure log noise; suppress it.
 warnings.filterwarnings("ignore", message="Corrupt EXIF data", category=UserWarning)
 
-# PIL's decompression-bomb protection caps single-image pixel count at ~178M
-# pixels (~13k x 13k) and raises `Image.DecompressionBombError` past that.
-# That's a sensible default for servers that ingest untrusted uploads, but
-# this app is a personal gallery managing the user's own files — large
-# illustrations and scans (16k+) are routine. Disable the cap.
-Image.MAX_IMAGE_PIXELS = None
 
-# Allow loading partially-downloaded / interrupted images. Without this, PIL
-# raises OSError("Truncated File Read") and the post is permanently stuck in
-# the basics/embedding/tagger backlog. Personal-gallery semantics: do
-# the best we can with whatever bytes survived.
-ImageFile.LOAD_TRUNCATED_IMAGES = True
+def configure_pil() -> None:
+    """PIL's process-wide decode settings. Called once by the worker's process setup.
+
+    A function rather than import-time assignments on purpose: these used to be
+    side effects of importing whichever module happened to set them, and the
+    handlers import lazily -- so whether, say, the tagger rejected a huge image
+    depended on which task had run first in the process. ``tests/conftest.py``
+    calls it too, so the suite decodes with the same settings.
+
+    * ``MAX_IMAGE_PIXELS = None``: PIL's decompression-bomb guard caps an image
+      at ~178M pixels (~13k x 13k). Sensible for servers ingesting untrusted
+      uploads; this is a personal gallery of the user's own files, where 16k+
+      illustrations and scans are routine.
+    * ``LOAD_TRUNCATED_IMAGES = True``: decode partially-downloaded files
+      instead of raising ``OSError`` -- otherwise the post is stuck in the
+      basics / embedding / tagger backlog forever. Do the best we can with
+      whatever bytes survived.
+    """
+    Image.MAX_IMAGE_PIXELS = None
+    ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 
 def calculate_sha256(file: bytes) -> str:
@@ -53,7 +64,7 @@ def calculate_arthash(source: Path | Image.Image) -> str | None:
         hash_bytes = arthash_encode(source, ARTHASH_CODEC)
         return base64.b64encode(bytes(hash_bytes)).decode("ascii")
     except Exception as exc:
-        logger.warning(f"Failed to generate arthash for {source!r}: {exc}")
+        logger.warning("Failed to generate arthash for %r: %s", source, exc)
         return None
 
 

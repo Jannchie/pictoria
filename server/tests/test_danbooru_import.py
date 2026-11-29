@@ -12,8 +12,9 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+import paths
 from utils import rating_to_int
-from worker import handlers, importers
+from worker import importers
 from worker.importers import _build_tag_to_group, _row_for, _settled_page_stopper, handle_danbooru_download
 
 if TYPE_CHECKING:
@@ -109,7 +110,7 @@ def _item(post_id: int, ext: str = "png") -> dict[str, Any]:
 @pytest.fixture
 def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path.resolve()
-    monkeypatch.setattr(handlers, "_ROOT", root)
+    monkeypatch.setattr(paths, "_ROOT", root)
     return root
 
 

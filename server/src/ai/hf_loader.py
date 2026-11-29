@@ -11,24 +11,27 @@ online and download once.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, TypeVar
-
-from shared import logger
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 T = TypeVar("T")
 
+log = logging.getLogger(__name__)
 
-def load_local_first(loader: Callable[..., T], model_id: str, **kwargs: object) -> T:
-    """Load ``model_id`` from the local HF cache first, downloading only on miss.
 
-    ``loader`` is typically ``AutoModel.from_pretrained`` /
-    ``AutoProcessor.from_pretrained``.
+def load_local_first(loader: Callable[..., T], repo_id: str, *args: object, **kwargs: object) -> T:
+    """Call ``loader(repo_id, *args, local_files_only=True, **kwargs)``, online only on a miss.
+
+    ``loader`` is anything that takes the hub's ``local_files_only`` flag:
+    ``AutoModel.from_pretrained`` / ``AutoProcessor.from_pretrained``, or
+    ``huggingface_hub.hf_hub_download`` for a single file (``filename=...``).
     """
     try:
-        return loader(model_id, local_files_only=True, **kwargs)
+        return loader(repo_id, *args, local_files_only=True, **kwargs)
     except OSError:
-        logger.info(f"HF model {model_id!r} not in local cache; downloading from the hub…")
-        return loader(model_id, **kwargs)
+        filename = kwargs.get("filename")
+        log.info("HF %r%s not in local cache; downloading from the hub...", repo_id, f" ({filename})" if filename else "")
+        return loader(repo_id, *args, **kwargs)

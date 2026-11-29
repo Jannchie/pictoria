@@ -214,9 +214,9 @@ def test_a_crop_of_the_same_picture_lands_below_the_threshold(tmp_path) -> None:
 
 @pytest.fixture
 def library(tmp_path, monkeypatch):
-    from worker import handlers
+    import paths
 
-    monkeypatch.setattr(handlers, "_ROOT", tmp_path.resolve())
+    monkeypatch.setattr(paths, "_ROOT", tmp_path.resolve())
     return tmp_path
 
 
