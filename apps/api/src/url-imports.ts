@@ -8,7 +8,7 @@ import type { SqliteHandle } from '@pictoria/db'
 import type { CairnQ } from 'cairnq'
 import type { TaskSource } from './env.js'
 import path from 'node:path'
-import { IO_QUEUE, urlDownloadTask, urlScanTask } from '@pictoria/contracts'
+import { urlDownloadTask, urlScanTask } from '@pictoria/contracts'
 import { ensureCanonicalTagGroups, listImportedFileNamesInDir, persistPostsWithTags } from '@pictoria/db'
 import { IMPORT_CHUNK_SIZE, runInChunks } from './chunked-import.js'
 import { createLogger } from './log.js'
@@ -138,7 +138,6 @@ async function importOnce(sqlite: SqliteHandle, source: TaskSource, run: Running
   const tasks: CairnQ = await source.get()
 
   const scan = await tasks.call(urlScanTask, { url }, {
-    queue: IO_QUEUE,
     timeoutMs: 30 * 60_000,
     pollMs: 200,
     maxAttempts: 1,
@@ -171,7 +170,6 @@ async function importOnce(sqlite: SqliteHandle, source: TaskSource, run: Running
         filePathStr: scan.filePath,
         typeToGroupId,
       }, {
-        queue: IO_QUEUE,
         timeoutMs: URL_IMPORT_CHUNK_TIMEOUT_MS,
         pollMs: 200,
         maxAttempts: 1,

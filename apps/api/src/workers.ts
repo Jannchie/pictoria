@@ -26,7 +26,6 @@ import {
   EMBEDDING_TASK_BATCH,
   embeddingTask,
   encodeVectorBlob,
-  queueOf,
   SILVA_TASK_BATCH,
   silvaTask,
   TAGGER_MODEL,
@@ -111,7 +110,7 @@ export interface WorkerSpec<
   name: BackfillWorker
   /** 一批多少条。批大小只在 TS 侧定义，worker 收到多少算多少。 */
   batch: number
-  /** cairnq 任务；提交到哪个队列由 `queueOf(task)` 定。 */
+  /** cairnq 任务；提交到哪个队列由 `tasks.ts` 的 `withCallDefaults` 查 `TASK_QUEUES` 补上。 */
   task: TaskDef<Payload, Result>
   /**
    * 批次 key 的前缀（`scheduler.ts` 的 `batchKey`），缺省就是 `name`。只有 tagger 设：
@@ -334,7 +333,6 @@ export async function runOneShot<P extends { postId: number }, Pl extends { item
   if (!payload.items.length)
     return null
   const result = await tasks.call(spec.task, payload, {
-    queue: queueOf(spec.task),
     key: `${spec.name}:one:${payload.items.map(i => i.postId).join(',')}`,
     timeoutMs: 300_000,
     maxAttempts: 1,

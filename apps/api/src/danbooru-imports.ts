@@ -30,7 +30,6 @@ import {
   danbooruDownloadTask,
   type DanbooruItem,
   danbooruListTask,
-  IO_QUEUE,
 } from '@pictoria/contracts'
 import { ensureCanonicalTagGroups, listImportedDanbooruIds, persistPostsWithTags } from '@pictoria/db'
 import { IMPORT_CHUNK_SIZE, runInChunks } from './chunked-import.js'
@@ -259,7 +258,7 @@ export class DanbooruImports {
       importedIds: listImportedDanbooruIds(this.db, filePathStr),
       filePathStr,
       typeToGroupId: ensureCanonicalTagGroups(this.db),
-    }, { queue: IO_QUEUE, timeoutMs: LIST_TIMEOUT_MS, pollMs: 500, maxAttempts: 1 })
+    }, { timeoutMs: LIST_TIMEOUT_MS, pollMs: 500, maxAttempts: 1 })
 
     const { stats, items } = listing
     // stats 的键（total / withUrl / filtered / earlyStopped）和作业上的同名。
@@ -281,7 +280,6 @@ export class DanbooruImports {
           extension: i.row.extension,
         }))
         const result = await tasks.call(danbooruDownloadTask, { items: downloadItems, saveDir }, {
-          queue: IO_QUEUE,
           timeoutMs: DOWNLOAD_TIMEOUT_MS,
           pollMs: 500,
           maxAttempts: 1,

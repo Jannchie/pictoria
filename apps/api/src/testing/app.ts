@@ -38,6 +38,7 @@ import { afterAll } from 'vitest'
 import { createApp } from '../app.js'
 import { DanbooruImports, type DanbooruImportsOptions } from '../danbooru-imports.js'
 import { targetDir, thumbnailPathFor } from '../paths.js'
+import { withCallDefaults } from '../tasks.js'
 import { UrlImports } from '../url-imports.js'
 
 let libraryRoot: string | undefined
@@ -73,7 +74,8 @@ export interface TaskCall {
 /**
  * 假的 cairnq：记下每次提交，按 `reply` 回结果。`reply` 抛错就模拟任务失败。
  *
- * 不传 `reply` 时任何提交都抛 —— 不该碰 worker 的路径碰了就红。
+ * 不传 `reply` 时任何提交都抛 —— 不该碰 worker 的路径碰了就红。和真实句柄一样过
+ * `withCallDefaults`，所以 `calls[i].opts.queue` 是生产会提交到的队列。
  */
 export function fakeTasks(reply?: (task: string, payload: any) => unknown): TaskSource & { calls: TaskCall[] } {
   const calls: TaskCall[] = []
@@ -86,6 +88,7 @@ export function fakeTasks(reply?: (task: string, payload: any) => unknown): Task
     },
     stats: async () => ({}),
   } as unknown as CairnQ
+  withCallDefaults(tasks)
   return { calls, get: async () => tasks, peek: () => null }
 }
 

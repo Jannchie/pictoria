@@ -10,7 +10,6 @@ import { createRoute, z } from '@hono/zod-openapi'
 import {
   captionTask,
   DEDUP_THRESHOLD,
-  IO_QUEUE,
 } from '@pictoria/contracts'
 import {
   type AestheticScorerName,
@@ -252,7 +251,7 @@ commandsRoutes.openapi(
     const tasks: CairnQ = await c.var.tasks.get()
     const result = await tasks.call(captionTask, {
       imagePath: postAbsPath(post.fullPath),
-    }, { queue: IO_QUEUE, timeoutMs: 120_000, maxAttempts: 1 })
+    }, { timeoutMs: 120_000, maxAttempts: 1 })
 
     if (!result.configured)
       return fail(400, 'MissingConfigError', 'OpenAI API key is not set.')

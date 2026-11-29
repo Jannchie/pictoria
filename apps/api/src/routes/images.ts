@@ -14,7 +14,7 @@
  *    basics worker 之后能复用同一段。
  */
 import { createRoute, z } from '@hono/zod-openapi'
-import { IO_QUEUE, thumbnailTask } from '@pictoria/contracts'
+import { thumbnailTask } from '@pictoria/contracts'
 import { getPostPath } from '@pictoria/db'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -121,7 +121,6 @@ async function ensureThumbnail(tasks: TaskSource, originalPath: string, thumbPat
     originalPath,
     thumbnailPath: thumbPath,
   }, {
-    queue: IO_QUEUE,
     // ⚠️ **不设 key**。用 `key` + `conflict: 'reuse'` 去重并发请求看着很顺手，但
     // cairnq 的 key 在任务完成之后依然有效：缩略图被删掉再请求，拿回的是上一次
     // 那个"已生成"的结论，于是文件不在、fileResponse 404，而且会一直 404。

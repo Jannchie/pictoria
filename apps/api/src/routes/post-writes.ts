@@ -3,7 +3,7 @@
  * delete / rotate。上传在 `post-upload.ts`。
  */
 import { createRoute, z } from '@hono/zod-openapi'
-import { IO_QUEUE, rotateTask } from '@pictoria/contracts'
+import { rotateTask } from '@pictoria/contracts'
 import { bulkUpdateField, clearCanonical, GRADING_SOURCES, getPostPath, groupHeadOf, groupTogether, makeCanonical, markDifferent, postExists, touchAccessed, updateField, updateForRotate } from '@pictoria/db'
 import { type AppEnv, newRoutes } from '../env.js'
 import type { Context } from 'hono'
@@ -348,7 +348,7 @@ postWritesRoutes.openapi(
       originalPath: postAbsPath(post.fullPath),
       thumbnailPath: thumbnailPathFor(post.fullPath),
       clockwise,
-    }, { queue: IO_QUEUE, timeoutMs: 120_000, maxAttempts: 1 })
+    }, { timeoutMs: 120_000, maxAttempts: 1 })
 
     // `arthash` 写回 NULL 会让这张图重新变成 basics 待办 —— `updateForRotate` 自己
     // 会发重新待办信号（`packages/db` 的 `repending.ts`），这里不用管。

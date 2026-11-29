@@ -19,12 +19,12 @@
  * 不需要幂等的路径就**别传 key**（`routes/images.ts` 的缩略图、`dedup.ts` 的矩阵
  * 都是这么做的，各自的注释有原因）。
  */
-import { type CallOptions, CairnQ } from 'cairnq'
+import { queueOf } from '@pictoria/contracts'
+import { type CallOptions, CairnQ, type TaskDef } from 'cairnq'
 import { tasksDbPath } from './paths.js'
 
 /**
- * `tasks.call` 的默认轮询间隔：首拍 20ms、退避上限 50ms。`connect` 用 `withTightPoll`
- * 把它合并进真实句柄的每一次 `call`，调用点不用写。
+ * `tasks.call` 的默认轮询间隔：首拍 20ms、退避上限 50ms。
  *
  * cairnq 默认会一路退避到 500ms —— 交互端点平白多等几百毫秒，调度器那头则是 GPU
  * 空转到下一批提交。0.8 起一次轮询是 tasks.sqlite 上的纯状态主键探针（不回读
@@ -35,11 +35,26 @@ import { tasksDbPath } from './paths.js'
  */
 const TIGHT_POLL = { pollMs: 20, maxPollMs: 50 } as const
 
-/** 让句柄的 `call` 默认带 `TIGHT_POLL`。类型不变：注入的 `fakeTasks` 不受影响。 */
-export function withTightPoll(tasks: CairnQ): CairnQ {
-  const call = tasks.call.bind(tasks) as (task: unknown, payload?: unknown, opts?: CallOptions) => Promise<unknown>
-  tasks.call = ((task: unknown, payload?: unknown, opts?: CallOptions) =>
-    call(task, payload, opts?.pollMs === undefined ? { ...TIGHT_POLL, ...opts } : opts)) as CairnQ['call']
+/**
+ * 句柄的 `call` 由这里补上两样调用点不该自己写的东西：
+ *
+ * - **队列**：查 `@pictoria/contracts` 的 `TASK_QUEUES`（`queueOf`）。Python worker 按同一张表
+ *   注册 handler，调用点手写的队列一旦和它不一致，任务就进了没人消费的队列、干等到超时，
+ *   什么都不报。所以调用点**不传** `queue`；传了且和表不一致直接抛。
+ * - **轮询**：默认 `TIGHT_POLL`（见上）。
+ *
+ * 真实句柄（`connect`）和测试的 `fakeTasks` 都过这一层，所以测试里录到的 `opts.queue`
+ * 就是生产会用的队列。超时、重试次数、key / conflict 是每个调用点自己的策略，照传。
+ */
+export function withCallDefaults(tasks: CairnQ): CairnQ {
+  const call = tasks.call.bind(tasks) as (task: TaskDef, payload?: unknown, opts?: CallOptions) => Promise<unknown>
+  tasks.call = ((task: TaskDef, payload?: unknown, opts?: CallOptions) => {
+    const queue = queueOf(task)
+    if (opts?.queue !== undefined && opts.queue !== queue)
+      throw new Error(`task ${task.name} belongs to queue ${queue} (TASK_QUEUES), not ${opts.queue}`)
+    const poll = opts?.pollMs === undefined ? TIGHT_POLL : {}
+    return call(task, payload, { ...poll, ...opts, queue })
+  }) as CairnQ['call']
   return tasks
 }
 
@@ -69,7 +84,7 @@ async function connect(): Promise<CairnQ> {
   const tasks = CairnQ.sqlite(tasksDbPath(), { retention: { olderThanMs: RETENTION } })
   try {
     await tasks.connect()
-    return withTightPoll(tasks)
+    return withCallDefaults(tasks)
   }
   catch (err) {
     await tasks.close().catch(() => {})

@@ -31,13 +31,11 @@ import type { CairnQ } from 'cairnq'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
-  CPU_QUEUE,
   DEDUP_CHUNK_SIZE,
   DEDUP_GREY_MAX_PER_ROW,
   DEDUP_GREY_THRESHOLD,
   DEDUP_THRESHOLD,
   dedupTask,
-  GPU_QUEUE,
   LPIPS_SAME_THRESHOLD,
   LPIPS_TASK_BATCH,
   lpipsVerifyTask,
@@ -344,7 +342,6 @@ async function arbitrate(
     if (pairs.length === 0)
       return
     const result = await tasks.call(lpipsVerifyTask, { pairs }, {
-      queue: CPU_QUEUE,
       timeoutMs: ARBITRATION_TIMEOUT_MS,
     })
     const rows: AutoEdge[] = []
@@ -518,7 +515,7 @@ async function doRebuild(
       threshold: Math.max(threshold, greyThreshold),
       chunkSize: DEDUP_CHUNK_SIZE,
       maxPerRow: DEDUP_GREY_MAX_PER_ROW,
-    }, { queue: GPU_QUEUE, timeoutMs: REBUILD_TIMEOUT_MS })
+    }, { timeoutMs: REBUILD_TIMEOUT_MS })
 
     // 契约说每一对都带距离；不带就是 worker 还跑着改动前的代码（Python 不热重载）。
     // 分不了档就没法仲裁，整轮停下来比悄悄按缺省值分组好。

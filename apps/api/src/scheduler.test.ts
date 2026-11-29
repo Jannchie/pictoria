@@ -30,6 +30,7 @@ import { runBatch, startBackfill } from './scheduler.js'
 import { restoreReturnedFiles } from './sync.js'
 import { BACKFILL_SPECS, basicsSpec, runOneShot, silvaSpecs, taggerSpec, type WorkerSpec } from './workers.js'
 import { postAbsPath, targetDir, thumbnailPathFor } from './paths.js'
+import { withCallDefaults } from './tasks.js'
 
 const library = fs.mkdtempSync(path.join(os.tmpdir(), 'pictoria-scheduler-test-'))
 process.env.PICTORIA_TARGET_DIR = library
@@ -39,17 +40,17 @@ const quiet = { info: () => {}, warn: () => {} }
 
 let sqlite: SqliteHandle
 
-/** 记下每一次提交，按脚本回结果。 */
+/** 记下每一次提交，按脚本回结果。和真实句柄一样过 `withCallDefaults`（队列由它补）。 */
 function fakeTasks(reply: (payload: any) => unknown) {
   const calls: Array<{ task: string, payload: any, opts: any }> = []
   return {
     calls,
-    tasks: {
+    tasks: withCallDefaults({
       call: async (task: { name: string }, payload: any, opts: any) => {
         calls.push({ task: task.name, payload, opts })
         return reply(payload)
       },
-    } as any,
+    } as any),
   }
 }
 

@@ -177,7 +177,6 @@ export async function runBatch(
     return { done: 0, failed: missing.length, written: 0 }
 
   const result = await tasks.call(spec.task, payload, {
-    queue: queueOf(spec.task),
     // 同一批重复提交拿回同一个在跑的任务（或超时后已完成的结果），而不是第二次 GPU 计算
     key: batchKey(spec.keyPrefix ?? spec.name, ids),
     conflict: 'reuse-succeeded',

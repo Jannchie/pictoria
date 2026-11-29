@@ -2,7 +2,7 @@
  * posts 的列表、过滤搜索与文搜图。图搜图（`/similar`）在 `post-reads.ts`。
  */
 import { createRoute, z } from '@hono/zod-openapi'
-import { decodeVector, INTERACTIVE_QUEUE, textEmbedTask } from '@pictoria/contracts'
+import { decodeVector, textEmbedTask } from '@pictoria/contracts'
 import { listPaginated, listSimpleByIdsPreservingOrder, searchPosts, type PostFilter as DbPostFilter, type PostFilterWithOrder } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { PostFilterWithOrderSchema, TextSearchRequestSchema as TextSearchRequest } from '../filter-schema.js'
@@ -154,7 +154,6 @@ postListRoutes.openapi(
 
     const tasks = await c.var.tasks.get()
     const { embedding, scale, bias } = await tasks.call(textEmbedTask, { prompt }, {
-      queue: INTERACTIVE_QUEUE,
       // 同一个 prompt 复用同一个任务：连打字带防抖也会重复提交同一串。
       key: `text-embed:${prompt}`,
       // key 就是 prompt 本身，同一串编码出来的向量是确定的 —— 复用成功的结果是
