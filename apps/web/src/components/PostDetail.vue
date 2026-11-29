@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PostSimplePublic } from '@/api'
 import { useElementBounding, useMouse } from '@vueuse/core'
-import { computed, nextTick, onMounted, ref, useId, watch, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEdgeProximity } from '@/composables/useEdgeProximity'
 import { useKeyScope } from '@/composables/useKeyScope'
@@ -62,9 +62,13 @@ const initScale = computed(() => {
 })
 const scale = ref(initScale.value)
 
-watchEffect(() => {
-  scale.value = Math.round(initScale.value * 100) / 100
-})
+// 布局变了（换图、窗口缩放）才重置缩放和位置 —— 所以下面两处都是显式数据源的 `watch`，
+// 不是 `watchEffect`。写 `scale` / `x` 会同步触发 `clampPosition`（flush: 'sync'），
+// 它读 `x` / `y` / `scale`；在 `watchEffect` 里，这些读会被记成那个 effect 的依赖，
+// 于是此后每一次拖动、滚轮缩放都会把它重跑一遍、把画面弹回初始位置。
+watch(initScale, (s) => {
+  scale.value = Math.round(s * 100) / 100
+}, { immediate: true })
 const scaleStr = computed(() => {
   return formatNumber(scale.value * 100, { fractionDigits: 0, grouping: false })
 })
@@ -86,10 +90,10 @@ const scaledHeight = computed(() => {
 
 const x = ref(0)
 const y = ref(0)
-watchEffect(() => {
-  x.value = scaledInitWidth.value < imgWrapperWidth.value ? (imgWrapperWidth.value - scaledInitWidth.value) / 2 : 0
-  y.value = scaledInitHeight.value < imgWrapperHeight.value ? (imgWrapperHeight.value - scaledInitHeight.value) / 2 : 0
-})
+watch([scaledInitWidth, scaledInitHeight, imgWrapperWidth, imgWrapperHeight], ([siw, sih, ww, wh]) => {
+  x.value = siw < ww ? (ww - siw) / 2 : 0
+  y.value = sih < wh ? (wh - sih) / 2 : 0
+}, { immediate: true })
 
 const mouse = useMouse({ type: 'client' })
 const mx = computed(() => mouse.x.value - imgWrapperLeft.value)
