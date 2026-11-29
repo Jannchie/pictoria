@@ -28,23 +28,21 @@ import {
   samplePostIds,
   TIMELINE_MAX_LIMIT,
   timelinePage,
+  type ContentFlag,
+  type Dimension,
+  VALID_CONTENT_FLAGS,
+  VALID_DIMENSIONS,
+  VALID_PAIRWISE_STRATEGIES,
+  VALID_STRATEGIES,
   VALID_WINNERS,
   type Winner,
 } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { CREATED, OK, errors, fail, invalidRequest, validationError } from '../openapi.js'
 import { toIsoDateTime } from '../schemas.js'
-import {
-  QueueItemPostPublic,
-  toQueuePost,
-  VALID_DIMENSIONS,
-  VALID_PAIRWISE_STRATEGIES,
-  ScaleSchema,
-  VALID_STRATEGIES,
-} from './annotation-shared.js'
+import { QueueItemPostPublic, ScaleSchema, toQueuePost } from './annotation-shared.js'
 import { postIdParam } from './post-shared.js'
 
-const VALID_FLAGS = ['love', 'hate', 'none'] as const
 
 /** 无队列取样一次最多要多少。前端一次要 20 个 / 3 组；上限只是不让 LIMIT 失控。 */
 const MAX_SAMPLE = 200
@@ -61,7 +59,6 @@ function alreadyDoneOrThrow(err: unknown) {
 }
 
 // 读回来的列在写入时都经过了 enum 校验（且 winner 另有 CHECK 约束），所以只需断言。
-type Dimension = typeof VALID_DIMENSIONS[number]
 type Scale = z.infer<typeof ScaleSchema>
 
 const InsertedPublic = z.object({ inserted: z.int(), ids: z.array(z.int()) }).openapi('InsertedPublic')
@@ -133,7 +130,7 @@ const ListwiseEventIn = z
   .openapi('ListwiseEventIn')
 
 const ContentFlagIn = z
-  .object({ postId: z.int(), flag: z.enum(VALID_FLAGS), sessionId: z.string() })
+  .object({ postId: z.int(), flag: z.enum(VALID_CONTENT_FLAGS), sessionId: z.string() })
   .openapi('ContentFlagIn')
 
 const UndoIn = z
@@ -182,7 +179,8 @@ const PostAnnotationsPublic = z
   .object({
     absolute: z.array(AbsoluteAnnotationPublic),
     pairwise: z.array(PairwiseAnnotationPublic),
-    contentFlag: z.enum(['love', 'hate']).nullable().optional(),
+    // 读侧：最新一条是 `'none'`（撤回）时回 null，所以只剩两个值。
+    contentFlag: z.enum(['love', 'hate'] satisfies ContentFlag[]).nullable().optional(),
   })
   .openapi('PostAnnotationsPublic')
 
@@ -391,14 +389,14 @@ annotationsRoutes.openapi(
         postA: p.post_a,
         postB: p.post_b,
         dimension: p.dimension as Dimension,
-        winner: p.winner as Winner,
+        winner: p.winner,
         rubricVersion: p.rubric_version,
         sessionId: p.session_id,
         elapsedMs: p.elapsed_ms,
         editedAt: toIsoDateTime(p.edited_at),
       })),
       // 'none' 是撤回，对外等同于"没有 flag"。
-      contentFlag: !flag || flag.flag === 'none' ? null : (flag.flag as 'love' | 'hate'),
+      contentFlag: !flag || flag.flag === 'none' ? null : flag.flag,
     }, 200)
   },
 )

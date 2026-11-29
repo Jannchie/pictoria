@@ -16,6 +16,8 @@
  */
 import { placeholders } from '../sql.js'
 import { ITEM_TABLES, markQueueItemDone } from './annotation-queues.js'
+import { VALID_WINNERS } from './annotation-vocab.js'
+import type { ContentFlag, Dimension, MutableKind, PairwiseStrategy, Winner } from './annotation-vocab.js'
 import type { QueueItemPost } from './post-rows.js'
 import { postsById } from './post-rows.js'
 import { isRepeatMeasurement } from './sampling-queries.js'
@@ -28,17 +30,6 @@ const PAIRWISE_COLUMNS
 const LISTWISE_COLUMNS
   = 'id, created_at, post_ids, ranking, dimension, rubric_version, session_id, elapsed_ms, edited_at'
 const FLAG_COLUMNS = 'id, created_at, post_id, flag, session_id'
-
-/**
- * 评分者可以撤回或更正的事件种类，代码级白名单 —— 这些值会变成表名和列名，
- * 绝不能来自调用方输入。
- *
- * 准入规则是"有消费者按一行一事件读这条流"，这才让错误的行有代价。content flag
- * 不在此列：除了 `latestContentFlag` 没人读它，而且 `'none'` 本身就是它的撤回 ——
- * 多一个事件，而不是删掉一个。
- */
-export const MUTABLE_KINDS = ['absolute', 'pairwise', 'listwise'] as const
-export type MutableKind = typeof MUTABLE_KINDS[number]
 
 // `Record<MutableKind, …>`：元组多一个或少一个，这张表都编译不过。
 const MUTABLE: Record<MutableKind, { table: string, column: string }> = {
@@ -77,7 +68,7 @@ SELECT id, created_at, 'flag', post_id, NULL, NULL,
 
 export interface AbsoluteEventIn {
   postId: number
-  dimension: string
+  dimension: Dimension
   scale: number
   value: number
   rubricVersion: string
@@ -88,13 +79,13 @@ export interface AbsoluteEventIn {
 export interface PairwiseEventIn {
   postA: number
   postB: number
-  dimension: string
-  winner: string
+  dimension: Dimension
+  winner: Winner
   rubricVersion: string
   sessionId: string
   elapsedMs?: number | null
   /** 客户端**请求**的采样方式。省略 = 未知（只应出现在 0017 之前的存量行上）。 */
-  strategy?: string | null
+  strategy?: PairwiseStrategy | null
 }
 
 export function insertPairwise(sqlite: BetterSqlite3.Database, e: PairwiseEventIn): number {
@@ -115,7 +106,7 @@ export interface ListwiseEventIn {
   postIds: number[]
   /** 最好在前；空数组 = skip。非空时必须是 postIds 的一个排列（应用层校验）。 */
   ranking: number[]
-  dimension: string
+  dimension: Dimension
   rubricVersion: string
   sessionId: string
   elapsedMs?: number | null
@@ -132,7 +123,7 @@ export function insertListwise(sqlite: BetterSqlite3.Database, e: ListwiseEventI
 
 export function insertContentFlag(
   sqlite: BetterSqlite3.Database,
-  { postId, flag, sessionId }: { postId: number, flag: string, sessionId: string },
+  { postId, flag, sessionId }: { postId: number, flag: ContentFlag, sessionId: string },
 ): number {
   const { lastInsertRowid } = sqlite
     .prepare('INSERT INTO content_flag_events (post_id, flag, session_id) VALUES (?, ?, ?)')
@@ -398,10 +389,6 @@ export type EditOutcome
     | { kind: 'not-found' }
     | { kind: 'invalid', message: string }
 
-/** pairwise 判决的取值（`pairwise_annotations.winner` 另有同一组值的 CHECK 约束）。 */
-export const VALID_WINNERS = ['a', 'b', 'tie', 'skip'] as const
-export type Winner = typeof VALID_WINNERS[number]
-
 /**
  * 能经 PATCH 原地更正的种类。listwise 不在此列：前端的更正入口只有 pairwise / absolute
  * （`ReviewKind`），而 listwise 的判决是一整个排列，按单值 PATCH 的形状收它只会多一条
@@ -464,7 +451,8 @@ export interface PairwiseAnnotationRow {
   post_a: number
   post_b: number
   dimension: string
-  winner: string
+  /** CHECK 约束保证在 `VALID_WINNERS` 里。 */
+  winner: Winner
   rubric_version: string
   session_id: string
   elapsed_ms: number | null
@@ -489,7 +477,8 @@ export interface ContentFlagRow {
   id: number
   created_at: string
   post_id: number
-  flag: string
+  /** CHECK 约束保证在 `VALID_CONTENT_FLAGS` 里。 */
+  flag: ContentFlag
   session_id: string
 }
 

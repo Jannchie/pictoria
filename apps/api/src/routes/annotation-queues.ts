@@ -19,17 +19,13 @@ import {
   sampleGroups,
   samplePairs,
   samplePostIds,
+  VALID_DIMENSIONS,
+  VALID_PAIRWISE_STRATEGIES,
+  VALID_STRATEGIES,
 } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { CREATED, OK, errors, fail } from '../openapi.js'
-import {
-  QueueItemPostPublic,
-  toQueuePost,
-  VALID_DIMENSIONS,
-  VALID_PAIRWISE_STRATEGIES,
-  ScaleSchema,
-  VALID_STRATEGIES,
-} from './annotation-shared.js'
+import { QueueItemPostPublic, ScaleSchema, toQueuePost } from './annotation-shared.js'
 
 /** 采样器一个候选都挑不出来：请求合法，只是库的状态满足不了它。 */
 function noCandidates(detail: string) {

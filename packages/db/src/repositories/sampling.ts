@@ -26,6 +26,7 @@ import {
   PairGraph,
 } from './pair-graph.js'
 import type { Block } from './pair-graph.js'
+import type { AbsoluteStrategy, Dimension, PairwiseStrategy } from './annotation-vocab.js'
 import { flipPair, nSmallest, reservoir, shuffle } from './sampling-random.js'
 import {
   anchoredPool,
@@ -269,7 +270,7 @@ export class Sampler {
   constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
   /** 为绝对标注抽候选 post id。 */
-  samplePostIds({ count, strategy, dimensions }: { count: number, strategy: string, dimensions: string[] }): number[] {
+  samplePostIds({ count, strategy, dimensions }: { count: number, strategy: AbsoluteStrategy, dimensions: Dimension[] }): number[] {
     if (strategy !== 'stratified')
       return drawCandidates(this.sqlite, { extraWhere: '', extraParams: [], dimensions, n: count })
 
@@ -305,7 +306,7 @@ export class Sampler {
    * `dimension` 选定 close 所依托的比较历史：它绝不重问那里判过的对，并且把这一批挂到那张
    * 图上而不是另起孤岛。
    */
-  samplePairs({ count, strategy = 'random', dimension = 'overall' }: { count: number, strategy?: string, dimension?: string }): Array<[number, number]> {
+  samplePairs({ count, strategy = 'random', dimension = 'overall' }: { count: number, strategy?: PairwiseStrategy, dimension?: Dimension }): Array<[number, number]> {
     // 重复测量是这一批的第四个通道，和 CALIBRATION_SHARE 一样是从 count 里**扣**而不是
     // 加在上面 —— REPEAT_SHARE 是工时税，5% 就该是 5% 的工时。抽不满（新库还没有够老的
     // 对）就把名额还给正常采样，免得批次凭空变小。
@@ -328,7 +329,7 @@ export class Sampler {
    * 采样器自己的顺序 —— 对内的先后带着策略的痕迹（similar 是旧分低的在前），所以只有
    * samplePairs 经 flipPair 处理过的结果才能端给标注者。理由见 flipPair。
    */
-  private samplePairsOrdered({ count, strategy = 'random', dimension = 'overall' }: { count: number, strategy?: string, dimension?: string }): Array<[number, number]> {
+  private samplePairsOrdered({ count, strategy = 'random', dimension = 'overall' }: { count: number, strategy?: PairwiseStrategy, dimension?: Dimension }): Array<[number, number]> {
     if (strategy === 'similar')
       return this.samplePairsSimilar(count)
     if (strategy === 'close')
@@ -984,7 +985,7 @@ export class Sampler {
 /** 为绝对标注抽 post id。 */
 export function samplePostIds(
   sqlite: BetterSqlite3.Database,
-  opts: { count: number, strategy: string, dimensions: string[] },
+  opts: { count: number, strategy: AbsoluteStrategy, dimensions: Dimension[] },
 ): number[] {
   return new Sampler(sqlite).samplePostIds(opts)
 }
@@ -992,7 +993,7 @@ export function samplePostIds(
 /** 为成对标注抽不相交的对。 */
 export function samplePairs(
   sqlite: BetterSqlite3.Database,
-  opts: { count: number, strategy?: string, dimension?: string },
+  opts: { count: number, strategy?: PairwiseStrategy, dimension?: Dimension },
 ): Array<[number, number]> {
   return new Sampler(sqlite).samplePairs(opts)
 }
@@ -1000,7 +1001,7 @@ export function samplePairs(
 /** 为 listwise 标注抽分数相近、视觉铺开的组。 */
 export function sampleGroups(
   sqlite: BetterSqlite3.Database,
-  opts: { count: number, size?: number, dimension?: string, repeatShare?: number, seedMinStars?: number },
+  opts: { count: number, size?: number, dimension?: Dimension, repeatShare?: number, seedMinStars?: number },
 ): number[][] {
   return new Sampler(sqlite).sampleGroups(opts)
 }

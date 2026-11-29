@@ -6,7 +6,7 @@
  */
 import type BetterSqlite3 from 'better-sqlite3'
 // 只取类型：annotations.ts 在运行时引用这里（advanceQueue），反过来只能是 type import。
-import type { MutableKind } from './annotations.js'
+import type { Dimension, MutableKind, PairwiseStrategy } from './annotation-vocab.js'
 import type { QueueItemPost } from './post-rows.js'
 import { aliasedPostCols, MIN_PRESENTABLE_GROUP, postsById } from './post-rows.js'
 
@@ -76,7 +76,7 @@ export function deleteQueue(sqlite: BetterSqlite3.Database, queueId: number): bo
 
 export function createAbsoluteQueue(
   sqlite: BetterSqlite3.Database,
-  { name, dimensions, scale, postIds }: { name: string, dimensions: string[], scale: number, postIds: number[] },
+  { name, dimensions, scale, postIds }: { name: string, dimensions: Dimension[], scale: number, postIds: number[] },
 ): number {
   const insertItem = sqlite.prepare(
     'INSERT INTO absolute_queue_items (queue_id, position, post_id) VALUES (?, ?, ?)',
@@ -94,7 +94,7 @@ export function createAbsoluteQueue(
 
 export function createPairwiseQueue(
   sqlite: BetterSqlite3.Database,
-  { name, dimensions, pairs, strategy }: { name: string, dimensions: string[], pairs: Array<[number, number]>, strategy?: string | null },
+  { name, dimensions, pairs, strategy }: { name: string, dimensions: Dimension[], pairs: Array<[number, number]>, strategy?: PairwiseStrategy | null },
 ): number {
   const insertItem = sqlite.prepare(
     'INSERT INTO pairwise_queue_items (queue_id, position, post_a, post_b) VALUES (?, ?, ?, ?)',
@@ -112,7 +112,7 @@ export function createPairwiseQueue(
 
 export function createListwiseQueue(
   sqlite: BetterSqlite3.Database,
-  { name, dimensions, groups }: { name: string, dimensions: string[], groups: number[][] },
+  { name, dimensions, groups }: { name: string, dimensions: Dimension[], groups: number[][] },
 ): number {
   const insertItem = sqlite.prepare(
     'INSERT INTO listwise_queue_items (queue_id, position, post_ids) VALUES (?, ?, ?)',

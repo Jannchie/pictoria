@@ -53,18 +53,18 @@ function failUpdatesOn(table: string): () => void {
 
 const absolute = (value: number, scale = 5) => ({
   postId: 1,
-  dimension: 'overall',
+  dimension: 'overall' as const,
   scale,
   value,
   rubricVersion: 'v1',
   sessionId: 's',
 })
 
-const pairwise = { postA: 1, postB: 2, dimension: 'overall', winner: 'a', rubricVersion: 'v1', sessionId: 's' }
+const pairwise = { postA: 1, postB: 2, dimension: 'overall', winner: 'a', rubricVersion: 'v1', sessionId: 's' } as const
 
 it('absolute：成功时事件全部落库，队列项标完成', () => {
   const qid = createAbsoluteQueue(sqlite, { name: 'q', dimensions: ['overall'], scale: 5, postIds: [1] })
-  const ids = recordAbsolute(sqlite, { events: [absolute(3), { ...absolute(4), dimension: 'color' }], queueId: qid, queuePosition: 0 })
+  const ids = recordAbsolute(sqlite, { events: [absolute(3), { ...absolute(4), dimension: 'color' as const }], queueId: qid, queuePosition: 0 })
   expect(ids).toHaveLength(2)
   expect(count('absolute_annotations')).toBe(2)
   expect(done('absolute_queue_items', qid)).toBe(1)
@@ -106,7 +106,7 @@ it('pairwise：推进队列那一步抛错，事件不落库', () => {
 
 it('listwise：推进队列那一步抛错，事件不落库；成功时两边都生效', () => {
   const qid = createListwiseQueue(sqlite, { name: 'q', dimensions: ['overall'], groups: [[1, 2, 3]] })
-  const event = { postIds: [1, 2, 3], ranking: [2, 1, 3], dimension: 'overall', rubricVersion: 'v1', sessionId: 's', queueId: qid, queuePosition: 0 }
+  const event = { postIds: [1, 2, 3], ranking: [2, 1, 3], dimension: 'overall' as const, rubricVersion: 'v1', sessionId: 's', queueId: qid, queuePosition: 0 }
   const restore = failUpdatesOn('listwise_queue_items')
   try {
     expect(() => recordListwise(sqlite, event)).toThrow(/boom/)
@@ -207,12 +207,12 @@ it('同一队列项提交两次：第二次抛 QueueItemAlreadyDoneError，只�
 it('absolute / listwise 重复提交同样整笔回滚', () => {
   const aq = createAbsoluteQueue(sqlite, { name: 'q', dimensions: ['overall'], scale: 5, postIds: [1] })
   recordAbsolute(sqlite, { events: [absolute(3)], queueId: aq, queuePosition: 0 })
-  expect(() => recordAbsolute(sqlite, { events: [absolute(4), { ...absolute(2), dimension: 'color' }], queueId: aq, queuePosition: 0 }))
+  expect(() => recordAbsolute(sqlite, { events: [absolute(4), { ...absolute(2), dimension: 'color' as const }], queueId: aq, queuePosition: 0 }))
     .toThrow(QueueItemAlreadyDoneError)
   expect(count('absolute_annotations')).toBe(1)
 
   const lq = createListwiseQueue(sqlite, { name: 'q', dimensions: ['overall'], groups: [[1, 2, 3]] })
-  const event = { postIds: [1, 2, 3], ranking: [2, 1, 3], dimension: 'overall', rubricVersion: 'v1', sessionId: 's', queueId: lq, queuePosition: 0 }
+  const event = { postIds: [1, 2, 3], ranking: [2, 1, 3], dimension: 'overall' as const, rubricVersion: 'v1', sessionId: 's', queueId: lq, queuePosition: 0 }
   recordListwise(sqlite, event)
   expect(() => recordListwise(sqlite, event)).toThrow(QueueItemAlreadyDoneError)
   expect(count('listwise_annotations')).toBe(1)
