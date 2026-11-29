@@ -21,9 +21,6 @@ const statusQuery = useQuery({
   queryKey: queryKeys.queuesStatus,
   queryFn: async () => {
     const resp = await v2GetQueuesStatus({})
-    if (resp.error) {
-      throw resp.error
-    }
     return resp.data
   },
   // Poll fast while something moves, slowly otherwise so a new import still

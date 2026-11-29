@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { v2GetFolders, v2SearchPosts, v2UnratedArtistPicks } from '@/api'
 import { converter, parse } from '@/utils/culori'
-import { isGalleryRoute } from './galleryView'
+import { isGalleryRoute, routeFolder } from './galleryView'
 import { searchPostsBody } from './postFilter'
 import { queryKeys } from './queryKeys'
 import { postFilter, postSort, postSortColor, postSortOrder, randomSeed } from './state'
@@ -150,17 +150,10 @@ export function patchPostsInListCache(
   )
 }
 
+/** The folder the current route names (`routeFolder`): a path, or `'@'` for the root and on non-folder routes. */
 export function useCurrentFolder() {
   const route = useRoute()
-  return computed(() => {
-    if (!route.params.folder) {
-      return '@'
-    }
-    if (typeof route.params.folder === 'string') {
-      return route.params.folder
-    }
-    return route.params.folder.join('/')
-  })
+  return computed(() => routeFolder(route.params))
 }
 
 // The folder tree takes ~5 s to build server-side (a walk of every library
@@ -208,9 +201,6 @@ export function useFoldersQuery() {
     queryKey: queryKeys.folders,
     queryFn: async () => {
       const resp = await v2GetFolders({})
-      if (resp.error) {
-        throw resp.error
-      }
       void rememberFolders(resp.data)
       return resp.data
     },

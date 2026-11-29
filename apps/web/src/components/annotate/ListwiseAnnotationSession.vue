@@ -714,7 +714,7 @@ const submitKeyAria = isMac ? 'Meta+Enter' : 'Control+Enter'
 /* 提交中：这组已经交出去了，压暗并停掉拖拽。图片解码的等待不压暗 —— 那时候卡片还能看能拖。 */
 .listwise-row--submitting .listwise-card {
   pointer-events: none;
-  animation: listwise-dim var(--p-transition-fast) ease 160ms forwards;
+  animation: listwise-dim var(--p-duration-fast) var(--p-ease) 160ms forwards;
 }
 @keyframes listwise-dim {
   to { opacity: 0.45; }
@@ -736,7 +736,7 @@ const submitKeyAria = isMac ? 'Meta+Enter' : 'Control+Enter'
   pointer-events: none;
   transform: translate(-50%, -50%);
   opacity: 0;
-  animation: listwise-busy-in var(--p-transition-fast) ease 160ms forwards;
+  animation: listwise-busy-in var(--p-duration-fast) var(--p-ease) 160ms forwards;
 }
 @keyframes listwise-busy-in {
   to { opacity: 1; }

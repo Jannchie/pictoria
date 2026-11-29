@@ -256,3 +256,49 @@ describe('every .ts carrying icon classes is in the unocss pipeline', () => {
     expect(carriers.filter(file => !unoConfig.includes(`'${file}'`)), 'add to content.pipeline.include in uno.config.ts').toEqual([])
   })
 })
+
+// Components, views and primitives — where class strings are styling (shared/
+// modules hold data tables such as the rating ramps).
+function inScope(file: string): boolean {
+  const name = shortName(file)
+  return name === 'App.vue' || /^(?:components|views|ui)\//.test(name)
+}
+
+// 8. No UnoCSS default-palette / named colour utilities in components, views
+//    and primitives. `text-black`, `bg-red-500`, `border-gray-200` bypass the
+//    tokens and don't follow the colour scheme (DropOverlay's `text-black` was
+//    near-invisible in dark mode); use the `--p-*`-backed theme colours
+//    (`text-fg`, `bg-surface-1`, `border-border-default`, `text-danger`, …).
+//    Only a whole utility counts: the lookbehind/lookahead keep `text-fg`,
+//    `bg-surface-2`, `*-enter-from` and `--p-*` tokens out of it.
+describe('no default-palette colour utilities', () => {
+  const PALETTE = 'black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|light|dark'
+  const PROPERTY = 'text|bg|border(?:-[trblxyse])?|outline|ring(?:-offset)?|fill|stroke|divide|accent|caret|decoration|placeholder|from|via|to|shadow'
+  const NAMED_COLOR = new RegExp(String.raw`(?<![\w-])(?:${PROPERTY})-(?:${PALETTE})(?:-\d{2,3})?(?:\/\d+)?(?![\w-])`, 'g')
+
+  // file (short name) → named-colour utilities that are knowingly exempt (with reason).
+  const ALLOW: Record<string, Set<string>> = {}
+
+  it('every colour utility in components / views / ui is a theme token', () => {
+    const violations = findViolations(NAMED_COLOR, (file, m) =>
+      !inScope(file) || (ALLOW[shortName(file)]?.has(m[0]) ?? false))
+    expect(violations, 'default-palette colour utility (use the --p-* theme colours: text-fg, bg-surface-*, text-danger, …)').toEqual([])
+  })
+})
+
+// 9. `--p-transition-*` is a duration *and* an easing (tokens.css). Adding
+//    another easing or time after it in the same declaration either makes the
+//    shorthand invalid — `animation: x var(--p-transition-fast) ease 160ms`
+//    has two easings, so the whole declaration is dropped (ListwiseAnnotationSession's
+//    busy chip, starting at opacity 0, never appeared) — or silently reads the
+//    time as a delay. Spell it out with `var(--p-duration-*) var(--p-ease)`
+//    instead. One comma-separated item at a time: the next item's own timing
+//    is fine.
+describe('--p-transition-* is never combined with another easing or time', () => {
+  const EXTRA_TIMING = /var\(\s*--p-transition-[\w-]+\s*\)[^;,}\n]*?(?:\b(?:ease(?:-in|-out|-in-out)?|linear|step-start|step-end)\b|cubic-bezier\(|steps\(|var\(\s*--p-(?:ease|duration)[\w-]*\s*\)|(?<![\w-])(?:\d+(?:\.\d+)?|\.\d+)m?s\b)/g
+
+  it('every var(--p-transition-*) stands alone in its declaration item', () => {
+    const violations = findViolations(EXTRA_TIMING, () => false)
+    expect(violations, 'var(--p-transition-*) already holds duration + easing (use --p-duration-* / --p-ease separately)').toEqual([])
+  })
+})

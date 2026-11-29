@@ -226,7 +226,7 @@ async function writeTag(qc: QueryClient, id: number, tagName: string, add: boole
   await (add
     ? v2AddTagToPost(isAuto ? { path, body: { isAuto: true } } : { path })
     : v2RemoveTagFromPost({ path }))
-  invalidateTagWrite(qc, [id], tagName)
+  invalidateTagWrite(qc, [id], [tagName])
 }
 
 /** 标签来源（人工 / 自动）只影响这张图的详情；计数和标签目录都不变。 */
@@ -279,6 +279,22 @@ export function invalidateAggregates(qc: QueryClient, opts: { folders?: boolean 
   qc.invalidateQueries({ queryKey: queryKeys.postCount })
   if (opts.folders) {
     qc.invalidateQueries({ queryKey: queryKeys.folders, refetchType: 'none' })
+  }
+}
+
+/**
+ * Posts were added to or removed from the library in a way the caches can't
+ * patch (an upload, a finished URL import, a deleted folder): every post list
+ * refetches, and every library-wide aggregate is refreshed exactly as a delete
+ * refreshes it (`invalidateAggregates` with the folder tree). The folder tree
+ * is only marked stale — `/v2/folders` takes seconds — unless `refetchFolders`
+ * asks for it now (an import that created new folders the sidebar should show).
+ */
+export function invalidateLibraryChanged(qc: QueryClient, opts: { refetchFolders?: boolean } = {}): void {
+  qc.invalidateQueries({ queryKey: queryKeys.postsRoot })
+  invalidateAggregates(qc, { folders: true })
+  if (opts.refetchFolders) {
+    qc.invalidateQueries({ queryKey: queryKeys.folders })
   }
 }
 
@@ -346,8 +362,7 @@ export async function deleteFolder(qc: QueryClient, folder: string): Promise<voi
   await v2DeleteFolder({ path: { folder_path: folder } })
   // A whole subtree of posts disappeared — refresh the tree, every post list
   // and all the facet/stat counts (we don't know which ids were inside).
-  qc.invalidateQueries({ queryKey: queryKeys.postsRoot })
-  invalidateAggregates(qc, { folders: true })
+  invalidateLibraryChanged(qc)
 }
 
 // Near-duplicate grouping edits shift which posts are canonical/visible, so they
@@ -524,24 +539,37 @@ export async function commitTag(
 /** Most posts the bulk tag endpoints take in one request (one transaction each). */
 export const TAG_BULK_LIMIT = 5000
 
-/** Whether every cached tag catalogue already lists `tagName` (no catalogue cached counts as yes). */
-function catalogueHasTag(qc: QueryClient, tagName: string): boolean {
+/**
+ * Whether every cached tag catalogue already lists all of `tagNames` (no
+ * catalogue cached counts as yes; `null` = the names aren't known, so no).
+ */
+function catalogueHasTags(qc: QueryClient, tagNames: readonly string[] | null): boolean {
+  if (tagNames === null) {
+    return qc.getQueriesData({ queryKey: queryKeys.tagsRoot }).every(([, tags]) => !tags)
+  }
   return qc.getQueriesData<{ name: string }[]>({ queryKey: queryKeys.tagsRoot })
-    .every(([, tags]) => !tags || tags.some(tag => tag.name === tagName))
+    .every(([, tags]) => {
+      if (!tags) {
+        return true
+      }
+      const known = new Set(tags.map(tag => tag.name))
+      return tagNames.every(name => known.has(name))
+    })
 }
 
 /**
- * After posts gained / lost a tag: their details and the tag-filter facet
+ * After posts gained / lost tags: their details and the tag-filter facet
  * counts are stale (one predicate pass). The tag catalogue is refetched only
- * when the tag is new to it; otherwise only its per-tag counts moved, so it is
- * just marked stale (re-read by the next page that mounts it) — refetching the
- * whole multi-MB catalogue after every tag click was the expensive part.
+ * when one of the tags is new to it; otherwise only its per-tag counts moved,
+ * so it is just marked stale (re-read by the next page that mounts it) —
+ * refetching the whole multi-MB catalogue after every tag click was the
+ * expensive part.
  */
-function invalidateTagWrite(qc: QueryClient, ids: readonly number[], tagName: string): void {
+function invalidateTagWrite(qc: QueryClient, ids: readonly number[], tagNames: readonly string[] | null): void {
   const idSet = new Set(ids)
   const { match } = queryKeys
   qc.invalidateQueries({ predicate: ({ queryKey: k }) => match.post(k, idSet) || match.count(k, 'tags') })
-  qc.invalidateQueries({ queryKey: queryKeys.tagsRoot, refetchType: catalogueHasTag(qc, tagName) ? 'none' : 'active' })
+  qc.invalidateQueries({ queryKey: queryKeys.tagsRoot, refetchType: catalogueHasTags(qc, tagNames) ? 'none' : 'active' })
 }
 
 /**
@@ -579,7 +607,7 @@ async function applyTagMany(
   catch (error_) {
     error = error_
   }
-  invalidateTagWrite(qc, ids, tagName)
+  invalidateTagWrite(qc, ids, [tagName])
   // Input order, whatever order the server listed them in.
   return { done: ids.filter(id => done.has(id)), unchanged: ids.filter(id => unchanged.has(id)), error }
 }
@@ -675,14 +703,14 @@ export async function computeScore(qc: QueryClient, kind: ScorerKind, postId: nu
 }
 
 /**
- * Auto-tag one post. New tags shift the tag catalogue's per-tag counts and the
- * tag-facet counts, same as a manual tag edit (`writeTag`).
+ * Auto-tag one post. Invalidates like a manual tag edit (`invalidateTagWrite`):
+ * the post and the tag-facet counts, and the catalogue is refetched only when
+ * the tagger produced a tag the catalogue doesn't list yet. The response is the
+ * post with its tags after tagging, so every tag it now has is checked.
  */
 export async function autoTagPost(qc: QueryClient, postId: number): Promise<void> {
-  await v2AutoTags({ path: { post_id: postId } })
-  qc.invalidateQueries({ queryKey: queryKeys.postRoot(postId) })
-  qc.invalidateQueries({ queryKey: queryKeys.tagsRoot })
-  qc.invalidateQueries({ queryKey: queryKeys.countRoot('tags') })
+  const { data } = await v2AutoTags({ path: { post_id: postId } })
+  invalidateTagWrite(qc, [postId], data?.tags.map(tag => tag.tagInfo.name) ?? null)
 }
 
 /** Auto-caption one post. */
@@ -694,13 +722,13 @@ export async function autoCaptionPost(qc: QueryClient, postId: number): Promise<
 // ---- 入库：上传 / URL 导入 / 访问记录 ----
 
 /**
- * Upload one file into the library. Invalidates the gallery per file, as the
- * drop handler always has (a drop is a handful of files, and each one should
- * show up as soon as it lands).
+ * Upload one file into the library. Invalidates per file, as the drop handler
+ * always has (a drop is a handful of files, and each one should show up as
+ * soon as it lands) — the gallery and every aggregate a delete refreshes.
  */
 export async function uploadFile(qc: QueryClient, body: V2UploadFileData['body']): Promise<void> {
   await v2UploadFile({ body })
-  qc.invalidateQueries({ queryKey: queryKeys.postsRoot })
+  invalidateLibraryChanged(qc)
 }
 
 /**

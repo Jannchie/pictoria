@@ -1,5 +1,6 @@
 import { formatNumber, i18n } from '@/locale'
 import { router } from '@/router'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 import { copyToClipboard } from './clipboard'
 import { showPostDetail } from './state'
 
@@ -16,7 +17,7 @@ interface PostPathParts {
 export function postRelativePath(p: PostPathParts): string {
   const file = `${p.fileName}.${p.extension}`
   const folder = postFolder(p)
-  return folder === '@' ? file : `${folder}/${file}`
+  return folder === ROOT_FOLDER ? file : `${folder}/${file}`
 }
 
 /**
@@ -37,7 +38,7 @@ export async function copyPostPaths(posts: readonly PostPathParts[]): Promise<vo
 
 /** A post's folder as the `/dir/…` route spells it: the path, or `@` for the root. */
 export function postFolder(p: Pick<PostPathParts, 'filePath'>): string {
-  return p.filePath && p.filePath !== '.' ? p.filePath : '@'
+  return p.filePath && p.filePath !== '.' ? p.filePath : ROOT_FOLDER
 }
 
 /**

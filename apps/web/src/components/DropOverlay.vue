@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useAPIError } from '@/composables/useAPIError'
 import { announce } from '@/shared/announce'
+import { routeFolder } from '@/shared/galleryView'
 import { uploadFile } from '@/shared/mutations'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 
 const { t } = useI18n()
 const { handle: handleAPIError } = useAPIError()
@@ -36,17 +38,11 @@ async function onUploadFile(upload: DropUpload, file: File, path: string | null,
 }
 
 const route = useRoute()
+// Where a drop lands: the open folder, or the library root (the upload API's
+// `null`) everywhere else.
 const baseFolder = computed(() => {
-  if (route.name === 'dir') {
-    if (Array.isArray(route.params.folder)) {
-      if (route.params.folder.includes('@')) {
-        return null
-      }
-      return route.params.folder.join('/')
-    }
-    return route.params.folder
-  }
-  return null
+  const folder = route.name === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  return folder === ROOT_FOLDER ? null : folder
 })
 
 async function readDirectory(upload: DropUpload, directoryEntry: FileSystemDirectoryEntry, path: string | null, source?: string) {
@@ -173,7 +169,7 @@ watch(visible, (v) => {
     :inert="!visible || undefined"
     class="text-lg bg-primary/25 flex h-100vh w-100vw pointer-events-none items-center justify-center fixed z-10"
   >
-    <div class="text-black">
+    <div class="text-fg">
       {{ $t('dropOverlay.hint') }}
     </div>
   </div>

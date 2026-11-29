@@ -16,13 +16,14 @@ import { commonValue } from '@/composables/useSelectedPostStats'
 import { provideGalleryTiles } from '@/composables/useViewportHiRes'
 import { formatNumber } from '@/locale'
 import { announce, clear as clearSelection, commitRating, commitRotate, commitScore, currentPostList, deletePosts, galleryListFailed, galleryScrollPositions, gridCursorId, lastViewedPostId, MAX_POST_RATING, MAX_POST_SCORE, postFilter, queryKeys, ratingName, ratingVisual, selectedCount, selectedIdList, selectOnly, setGridCursor, soleSelectedId, textSearchQuery, useInfinityPostsQuery, waterfallRowCount } from '@/shared'
-import { galleryViewNameKey } from '@/shared/galleryView'
+import { galleryViewNameKey, routeFolder } from '@/shared/galleryView'
 import { GRID_GAP, GRID_PAD } from '@/shared/gridLayout'
 import { copyPostPaths, revealPost } from '@/shared/postPaths'
 import { shortcuts } from '@/shared/shortcuts'
 import { useToast } from '@/shared/toast'
 import { useHotkey } from '@/ui/useHotkey'
 import { isImageExtension } from '@/utils'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 import { postIdRevealStep } from '@/utils/gridGeometry'
 import { nextCursorAfterRemoval } from '@/utils/gridSelection'
 import { formatShortcut } from '@/utils/keyboard'
@@ -47,9 +48,6 @@ const textSearchQueryResult = useQuery({
       body: { query: textSearchPrompt.value, ...postFilter.value },
       query: { limit: 200 },
     })
-    if (resp.error) {
-      throw resp.error
-    }
     return resp.data
   },
   enabled: computed(() => isTextSearchActive.value),
@@ -214,13 +212,10 @@ useHotkey('Escape', () => clearSelection(), {
 
 const gridName = computed(() => {
   const view = route.meta.view
-  if (view === 'dir') {
-    const folder = route.params.folder
-    const parts = Array.isArray(folder) ? folder : [folder]
-    const last = parts.findLast(Boolean)
-    if (last) {
-      return last
-    }
+  const folder = view === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  if (folder !== ROOT_FOLDER) {
+    // The folder's own name, not its whole path.
+    return folder.slice(folder.lastIndexOf('/') + 1)
   }
   return t(galleryViewNameKey(view))
 })

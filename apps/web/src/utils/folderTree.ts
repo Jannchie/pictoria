@@ -12,7 +12,11 @@ export const FOLDER_SORT_KEYS = ['name', 'count', 'silva', 'score', 'rating'] as
 export type FolderSortKey = typeof FOLDER_SORT_KEYS[number]
 export type FolderSortOrder = 'asc' | 'desc'
 
-/** The tree's own value for the library root row (it routes to `/dir/@`). */
+/**
+ * The library root, spelled the way the `/dir/…` route spells it (`/dir/@`):
+ * the tree's root row, `routeFolder` (shared/galleryView.ts) and `postFolder`
+ * (shared/postPaths.ts) all use it.
+ */
 export const ROOT_FOLDER = '@'
 
 /** Per-row stats carried on each item's `meta` for the second (stats) line. */

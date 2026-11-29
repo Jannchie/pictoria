@@ -172,7 +172,7 @@ reference in `PSelectArea`.
 | `PTreeList`        | Virtualized tree (sidebar folders)   | typed `TreeListItemData`, `rounded`                         |
 | `PToast`           | Notification card (toast + snackbar) — the card is its own live region | `message`, `icon`, `iconColor`, `closeable`, `fluid` (hug content instead of the fixed 384px), `tone` (info/success/warning/error; `error` → `role=alert`, else `role=status`), `#action` slot. A caller that announces through `announce()` instead passes `role="none"` (UndoSnackbar) so each message is read once |
 | `PToastContainer`  | Toast stack layout                   | `items`                                                     |
-| `PSchemeSwitch`    | Dark/light/auto picker               | (wired to `data-scheme`)                                    |
+| `PSchemeSwitch`    | Dark/light/auto picker               | `v-model` (`dark`/`light`/`auto`; the app binds `colorScheme` from `shared/colorScheme.ts`, which owns storage and `data-scheme`) |
 
 `src/ui/index.ts` also re-exports `modal.ts` (`isAnyDialogOpen`, an alias of
 the layer stack's `hasModalLayer`) so pages can gate their window-level hotkeys

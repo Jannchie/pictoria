@@ -11,6 +11,7 @@ import { useGlobalUndoRedo } from '@/composables/useGlobalUndoRedo'
 import { usePaneSplitters } from '@/composables/usePaneSplitters'
 import { usePostQuery } from '@/composables/usePostQuery'
 import { useWatchRoute } from '@/composables/useWatchRoute'
+import { routePostId } from '@/shared/galleryView'
 import { isLeftCollapsed, isRightPaneShown, preferredSizesFromResize, setLeftCollapsed, setRightCollapsed, toggleLeftPane, toggleRightPane } from '@/shared/paneLayout'
 import { shortcuts } from '@/shared/shortcuts'
 import { hasModalLayer } from '@/ui/layers'
@@ -163,11 +164,11 @@ useHotkey(shortcuts.global.cycleRegions.keys, (e) => {
 // ── Route changes: document.title, announcement, focus ──────────────────────
 // The policy (which navigations announce / move focus) is in
 // utils/routeAnnounce.ts, with tests.
-const routePostId = computed(() => (route.name === 'post' ? Number(route.params.postId) : undefined))
-const { data: routePost } = usePostQuery(routePostId)
+const pagePostId = computed(() => (route.name === 'post' ? routePostId(route.params) : undefined))
+const { data: routePost } = usePostQuery(pagePostId)
 const pageTitle = computed(() => {
   const post = routePost.value
-  const postName = post && post.id === routePostId.value ? `${post.fileName}.${post.extension}` : null
+  const postName = post && post.id === pagePostId.value ? `${post.fileName}.${post.extension}` : null
   const title = routeTitle(route, postName)
   return title.key ? t(title.key, title.params ?? {}) : (title.text ?? '')
 })

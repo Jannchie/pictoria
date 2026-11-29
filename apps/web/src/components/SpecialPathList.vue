@@ -22,7 +22,7 @@ const { data: allCount } = useQuery({
     const resp = await v2GetPostsCount({
       body: {},
     })
-    return (resp.data as any).count
+    return resp.data?.count
   },
 })
 </script>

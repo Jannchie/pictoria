@@ -65,10 +65,7 @@ export function similarPostsQueryOptions(id: MaybeRef<number>) {
     queryKey: queryKeys.similarPosts(id),
     queryFn: async () => {
       const resp = await v2GetSimilarPosts({ path: { post_id: unref(id) } })
-      if (resp.error) {
-        throw resp.error
-      }
-      return resp.data
+      return resp.data ?? []
     },
     staleTime: POST_QUERY_STALE_TIME,
   })
@@ -82,9 +79,6 @@ export function postGroupQueryOptions(id: PostIdRef) {
     queryKey: queryKeys.postGroup(id),
     queryFn: async () => {
       const resp = await v2GetPostGroup({ path: { post_id: postIdOf(id) } })
-      if (resp.error) {
-        throw resp.error
-      }
       return resp.data ?? []
     },
     staleTime: POST_QUERY_STALE_TIME,
@@ -96,9 +90,6 @@ export function postGroupEvidenceQueryOptions(id: PostIdRef) {
     queryKey: queryKeys.postGroupEvidence(id),
     queryFn: async () => {
       const resp = await v2GetPostGroupEvidence({ path: { post_id: postIdOf(id) } })
-      if (resp.error) {
-        throw resp.error
-      }
       return resp.data ?? []
     },
     staleTime: POST_QUERY_STALE_TIME,

@@ -9,12 +9,17 @@ import { highlightDirective } from '@/utils'
 import { prewarmArthash } from '@/utils/arthash'
 import { client } from './api/client.gen'
 import { router } from './router'
+// Imported for its side effect: creating the colour-scheme instance applies the
+// stored scheme to <html> before mount and keeps `auto` following the OS.
+import '@/shared/colorScheme'
 import '@unocss/reset/tailwind-compat.css'
 import 'virtual:uno.css'
 import '@/styles/tokens.css'
 import '@/style.css'
 import '@/utils/highlight.css'
 
+// throwOnError: every generated call rejects on a non-2xx response, so callers
+// never check `.error` — `data` is always there when the promise resolves.
 client.setConfig({
   baseURL,
   throwOnError: true,
@@ -51,14 +56,6 @@ globalThis.addEventListener('dragend', () => {
 globalThis.addEventListener('drop', () => {
   document.documentElement.classList.remove('is-dragging')
 }, { capture: true, passive: true })
-
-// Apply persisted color scheme before mount so it survives full-page reloads
-// outside of <PSchemeSwitch> (which only mounts on /settings).
-const storedScheme = localStorage.getItem('pictoria-color-scheme') ?? 'dark'
-const resolvedScheme = storedScheme === 'auto'
-  ? (globalThis.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-  : storedScheme
-document.documentElement.dataset.scheme = resolvedScheme
 
 const app = createApp(App)
 app.directive('highlight', highlightDirective)

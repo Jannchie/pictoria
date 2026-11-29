@@ -24,9 +24,6 @@ export function useTagCatalogueQuery(options: { enabled?: MaybeRefOrGetter<boole
     queryKey: queryKeys.tags(),
     queryFn: async () => {
       const resp = await v2ListTags({ query: { lang: resolvedLocale.value } })
-      if (resp.error) {
-        throw resp.error
-      }
       return resp.data
     },
     enabled: () => toValue(options.enabled ?? true),

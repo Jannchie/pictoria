@@ -14,6 +14,7 @@ import { usePostNavAnnounce, usePostNavigation } from '@/composables/usePostNavi
 import { useAdjacentPostPrefetch } from '@/composables/usePostPrefetch'
 import { formatNumber } from '@/locale'
 import { announce, bottomBarInfo, clear as clearSelection, currentPostList, deletePosts, enableArthash, enableFancyPlaceholder, isCommittedSelected, lastViewedPostId, postNavContext, selectedIdList, selectOnly, showPostDetail, similarPostList, touchPost } from '@/shared'
+import { routePostId } from '@/shared/galleryView'
 import { postFolder, revealPost } from '@/shared/postPaths'
 import { shortcuts } from '@/shared/shortcuts'
 import { useToast } from '@/shared/toast'
@@ -26,7 +27,9 @@ import { allowsViewKeys, isInteractiveTarget } from '@/utils/postViewerKeys'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const postId = computed(() => Number.parseInt(route.params.postId as string))
+// NaN for an id that isn't one: the queries below stay disabled and the page
+// shows its not-found state (postMissing).
+const postId = computed(() => routePostId(route.params) ?? Number.NaN)
 const postQuery = usePostQuery(postId)
 const post = computed(() => postQuery.data.value)
 // Settled without a post: a 404 surfaces as an error (the client hands back

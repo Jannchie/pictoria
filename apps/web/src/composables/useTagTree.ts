@@ -60,9 +60,6 @@ export function useTagTreeQuery() {
     queryKey: queryKeys.tagTree(),
     queryFn: async () => {
       const resp = await v2ListTagTree({ query: { lang: resolvedLocale.value } })
-      if (resp.error) {
-        throw resp.error
-      }
       return resp.data
     },
     // 分类树是离线生成的静态表，一次会话内不会变。

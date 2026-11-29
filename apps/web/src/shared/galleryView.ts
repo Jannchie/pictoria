@@ -1,5 +1,6 @@
 import type { RouteMeta } from 'vue-router'
 import type { PostOrderColumn } from './postFilter'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 
 /** The gallery list a route shows — `meta.view` on the route table (router.ts). */
 export type GalleryView = NonNullable<RouteMeta['view']>
@@ -73,4 +74,34 @@ export function sortLock(view: GalleryView | undefined, textSearchActive: boolea
   }
   const forced = view ? VIEW_SORT_OVERRIDES[view] : undefined
   return forced ? { labelKey: forced.labelKey, reasonKey: 'sort.viewOverride' } : undefined
+}
+
+/**
+ * The folder a route names, read off the `/dir/:folder*` param: the path
+ * relative to the library root (`'a/b'`), or `ROOT_FOLDER` for the root. Bare
+ * `/dir`, `/dir/@`, a path with an `@` or empty segment anywhere, and any route
+ * without the param all name the root. The one reader of `params.folder` —
+ * callers that need another spelling of the root (the filter's `'.'`, the
+ * upload API's `null`) convert from this.
+ */
+export function routeFolder(params: { folder?: string | string[] }): string {
+  const raw = params.folder
+  const segments = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw])
+  if (segments.length === 0 || segments.some(s => s === '' || s === ROOT_FOLDER)) {
+    return ROOT_FOLDER
+  }
+  return segments.join('/')
+}
+
+/**
+ * The post id a `/post/:postId` route names: a positive decimal integer, or
+ * undefined for anything else (`'12abc'`, `'1e3'`, `''`, no param).
+ */
+export function routePostId(params: { postId?: string | string[] }): number | undefined {
+  const raw = params.postId
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) {
+    return undefined
+  }
+  const id = Number(raw)
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
 }

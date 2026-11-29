@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { showPostDetail, waterfallRowCount } from '@/shared'
-import { galleryViewNameKey } from '@/shared/galleryView'
+import { galleryViewNameKey, routeFolder } from '@/shared/galleryView'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 import PostDetail from '../components/PostDetail.vue'
 
 const { t } = useI18n()
@@ -24,12 +25,9 @@ useEventListener('wheel', (event) => {
 // 其余画廊路由用侧栏里同名入口的文案。
 const heading = computed(() => {
   const view = route.meta.view
-  if (view === 'dir') {
-    const raw = route.params.folder
-    const folder = Array.isArray(raw) ? raw.join('/') : (raw ?? '')
-    if (folder) {
-      return folder
-    }
+  const folder = view === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  if (folder !== ROOT_FOLDER) {
+    return folder
   }
   return t(galleryViewNameKey(view))
 })

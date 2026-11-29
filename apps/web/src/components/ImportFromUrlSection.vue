@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
 import { v2ImportFromUrlStatus } from '@/api'
 import { describeAPIError } from '@/composables/useAPIError'
-import { startUrlImport } from '@/shared/mutations'
+import { invalidateLibraryChanged, startUrlImport } from '@/shared/mutations'
 import { queryKeys } from '@/shared/queryKeys'
 
 const url = ref('')
@@ -13,9 +13,6 @@ const statusQuery = useQuery({
   queryKey: queryKeys.urlImportStatus,
   queryFn: async () => {
     const resp = await v2ImportFromUrlStatus({})
-    if (resp.error) {
-      throw resp.error
-    }
     return resp.data
   },
   // Poll while the background task runs; idle/done/failed needs no polling.
@@ -43,12 +40,12 @@ watch([() => status.value?.state, () => status.value?.url, () => status.value?.s
   }
 })
 
-// New images land under <category>/<creator>/ — refresh the folder tree and
-// gallery once the background task finishes.
+// New images land under <category>/<creator>/ — once the background task
+// finishes, refresh the gallery and counts, and the folder tree right away so
+// the new folders appear.
 watch(() => status.value?.state, (next, prev) => {
   if (prev === 'running' && next === 'done') {
-    queryClient.invalidateQueries({ queryKey: queryKeys.folders })
-    queryClient.invalidateQueries({ queryKey: queryKeys.postsRoot })
+    invalidateLibraryChanged(queryClient, { refetchFolders: true })
   }
 })
 

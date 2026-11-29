@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { useColorMode } from '@vueuse/core'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRovingFocus } from './useRovingFocus'
 
-const { t } = useI18n()
+// The caller owns the setting (the app binds its one colour-scheme instance,
+// shared/colorScheme.ts); this only picks a value. Transitions are suppressed
+// for the frame the scheme flips in.
+const mode = defineModel<'dark' | 'light' | 'auto'>({ required: true })
 
-const mode = useColorMode({
-  attribute: 'data-scheme',
-  modes: { light: 'light', dark: 'dark' },
-  storageKey: 'pictoria-color-scheme',
-  initialValue: 'dark',
-})
+const { t } = useI18n()
 
 const options = computed(() => [
   { value: 'dark', icon: 'i-tabler-moon', label: t('settings.schemeDark') },

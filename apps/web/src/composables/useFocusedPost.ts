@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { selectedCount, showPostDetail, soleSelectedId } from '@/shared'
+import { routePostId } from '@/shared/galleryView'
 
 export type FocusMode = 'single' | 'multi' | 'none'
 
@@ -19,9 +20,7 @@ export function useFocusedPost() {
         return
       }
       // 没有选中项时回退到 URL 主图。
-      const raw = route.params.postId
-      const id = Number.parseInt(typeof raw === 'string' ? raw : '')
-      return Number.isFinite(id) ? id : undefined
+      return routePostId(route.params)
     }
     if (showPostDetail.value) {
       return showPostDetail.value.id

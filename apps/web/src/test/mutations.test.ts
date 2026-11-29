@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '@/api'
 import { localeSetting } from '@/locale'
 import { canUndo, clearHistory, redo, undo } from '@/shared/history'
-import { captureOldValues, commitRating, commitScore, commitTag, commitTagMany, computeScore, deleteFolder, deletePosts, groupIdsByValue, invalidateAggregates, removePostsFromCacheEntry, submitPairwise, TAG_BULK_LIMIT, undoAnnotations } from '@/shared/mutations'
+import { autoTagPost, captureOldValues, commitRating, commitScore, commitTag, commitTagMany, computeScore, deleteFolder, deletePosts, groupIdsByValue, invalidateAggregates, invalidateLibraryChanged, removePostsFromCacheEntry, submitPairwise, TAG_BULK_LIMIT, undoAnnotations, uploadFile } from '@/shared/mutations'
 import { COUNT_KINDS, queryKeys } from '@/shared/queryKeys'
 import { SCORERS } from '@/shared/scorers'
 
@@ -27,6 +27,8 @@ vi.mock('@/api', () => ({
   v2UndoAnnotations: vi.fn(async () => ({})),
   v2GetFolders: vi.fn(async () => ({})),
   v2SearchPosts: vi.fn(async () => ({})),
+  v2UploadFile: vi.fn(async () => ({})),
+  v2AutoTags: vi.fn(async () => ({ data: { tags: [{ isAuto: true, tagInfo: { name: 'cat' } }] } })),
 }))
 
 describe('groupidsbyvalue', () => {
@@ -284,6 +286,41 @@ describe('invalidateaggregates', () => {
     const scorerKeys = SCORERS.map(s => queryKeys.count(s.countKind, {}))
     expect(await invalidatedAfter(scorerKeys, qc => deletePosts(qc, [1]))).toEqual(scorerKeys)
     expect(await invalidatedAfter(scorerKeys, qc => deleteFolder(qc, 'a/b'))).toEqual(scorerKeys)
+  })
+
+  // The bug this replaced: an upload only refreshed the gallery, so the facet
+  // counts, footer stats, post count and folder tree kept pre-upload numbers.
+  it('an upload refreshes the same aggregates as a delete', async () => {
+    const keys = [...countKeys, queryKeys.tagsTotalCount({}), queryKeys.postsStats({}), queryKeys.postCount, queryKeys.folders]
+    const afterDelete = await invalidatedAfter(keys, qc => deletePosts(qc, [1]))
+    expect(afterDelete).toEqual(keys)
+    expect(await invalidatedAfter(keys, qc => uploadFile(qc, { file: new Blob() as File }))).toEqual(afterDelete)
+    expect(await invalidatedAfter(keys, qc => invalidateLibraryChanged(qc))).toEqual(afterDelete)
+  })
+
+  it('an upload refetches the gallery lists', async () => {
+    const list = queryKeys.posts({ folder: 'a' })
+    expect(await invalidatedAfter([list], qc => uploadFile(qc, { file: new Blob() as File }))).toEqual([list])
+  })
+})
+
+describe('autotagpost', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  // Same shape as the committagmany catalogue test: only a tag new to the
+  // cached catalogue makes it refetch now.
+  it('refetches the tag catalogue only when the tagger produced a tag new to it', async () => {
+    const known = { invalidateQueries: vi.fn(), getQueriesData: vi.fn(() => [[['tags', 'en'], [{ name: 'cat' }]]]) } as any
+    await autoTagPost(known, 3)
+    expect(known.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['tags'], refetchType: 'none' })
+    const unknown = { invalidateQueries: vi.fn(), getQueriesData: vi.fn(() => [[['tags', 'en'], [{ name: 'dog' }]]]) } as any
+    await autoTagPost(unknown, 3)
+    expect(unknown.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['tags'], refetchType: 'active' })
+  })
+
+  it('refreshes the post and the tag facet counts', async () => {
+    const keys = [queryKeys.post(3), queryKeys.count('tags', {}), queryKeys.post(4)]
+    expect(await invalidatedAfter(keys, qc => autoTagPost(qc, 3))).toEqual(keys.slice(0, 2))
   })
 })
 

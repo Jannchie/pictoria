@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { enableArthash, enableFancyPlaceholder, hideNSFW } from '@/shared'
+import { colorScheme } from '@/shared/colorScheme'
 </script>
 
 <template>
@@ -40,7 +41,7 @@ import { enableArthash, enableFancyPlaceholder, hideNSFW } from '@/shared'
           icon="i-tabler-palette"
           :title="$t('settings.colorScheme')"
         >
-          <PSchemeSwitch />
+          <PSchemeSwitch v-model="colorScheme" />
         </SettingRow>
 
         <SettingRow

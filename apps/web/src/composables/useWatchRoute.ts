@@ -1,6 +1,7 @@
 import { useRoute } from 'vue-router'
 import { postFilter, randomSeed } from '@/shared'
-import { isGalleryRoute } from '@/shared/galleryView'
+import { isGalleryRoute, routeFolder } from '@/shared/galleryView'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 
 export function useWatchRoute() {
   const route = useRoute()
@@ -15,12 +16,9 @@ export function useWatchRoute() {
   watch(route, () => {
     switch (route.name) {
       case 'dir': {
-        if (Array.isArray(route.params.folder)) {
-          postFilter.value.folder = route.params.folder.includes('@') ? '.' : route.params.folder.join('/')
-        }
-        else {
-          postFilter.value.folder = route.params.folder
-        }
+        // The filter spells the root '.' (no folder constraint).
+        const folder = routeFolder(route.params)
+        postFilter.value.folder = folder === ROOT_FOLDER ? '.' : folder
         break
       }
       case 'all': {
