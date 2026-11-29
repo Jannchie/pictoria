@@ -5,7 +5,7 @@
 
 ## 2026-11-29 轮（分支 `arch/entropy-2026-11-29`）
 
-基线：`ae700dec` 上 `pnpm check` 全绿（各包 typecheck、vitest、web ESLint、ruff、
+基线：`ae700dec`（合并前 rebase 到 `857ab8c8`） 上 `pnpm check` 全绿（各包 typecheck、vitest、web ESLint、ruff、
 192 个 pytest）。
 
 扫描：四路并行只读审查——api/db/contracts、web 状态与数据流、web UI 与设计系统、
@@ -13,7 +13,18 @@ Python worker 与工具链。结论分拣进 `backlog.md`。
 
 ### 已落地
 
-（逐 commit 补）
+| commit | 内容 | 防回归 |
+|---|---|---|
+| `6922058a` | 任务队列只从 `TASK_QUEUES` 来：`withCallDefaults` 补队列、手写不一致直接抛；10 个调用点删掉手写队列 | `tasks.test.ts`；`fakeTasks` 走同一层 |
+| `66593f89` | CLAUDE.md 的后端规则变成源码扫描测试（ADR 0001） | `architecture.test.ts` |
+| `5e20690f` | 路径 → 三元组只剩 `paths.ts` 的 `postTripleFor`，sync 与上传共用 | `paths.test.ts` |
+| `c49dca4d` | 按 id 的图片端点对不存在的 post 回通用的 `PostNotFoundError` | `images.test.ts` |
+| `967af07c` | 标注词表（维度、策略、判决、内容标记、队列 kind）归 `packages/db`，路由 `z.enum` 它；顺带拆掉 annotations ↔ annotation-queues 的类型循环 | `annotation-vocab.test.ts` 把带 CHECK 的词表钉在迁移后的 schema 上 |
+| `35f0111b` | web：配色方案单一实例（"跟随系统"在任何页面都生效）；上传 / URL 导入的缓存失效与删除一致；`routeFolder` / `routePostId` 取代 8 处各写各的路由读取；listwise「提交中」提示的非法 animation 声明；暗色下看不见的 `text-black`；9 处死的 `resp.error` 检查 | `design.test.ts` 新增两条守卫；`mutations.test.ts`、`galleryView.test.ts` |
+| `857ab8c8` | **用户报告的 bug**：缩放后无法拖动。`clampPosition` 是 sync watch，在设初始位置的 `watchEffect` 里同步运行，把 `x`/`y`/`scale` 记成了它的依赖，每次拖动 / 缩放都把画面弹回原位。e984f5bc 引入 | `postDetailPan.test.ts`（在旧代码上两条都红） |
+| `078aa525` | worker：单一下载器（gallery-dl 也有 `.part` 原子落盘与重试）；不再 `load_dotenv` 整个 `.env`；PIL / 日志 / 密钥在进程初始化里一次配好；`resolve_inside` 归 `paths.py`；所有 handler 先 `require` 校验 payload；`src/` 下零 sqlite3 | `test_download.py`、`test_worker_secrets.py` |
+
+评估后不做的（原因见 `backlog.md` 的 `[-]`）：集中的 `config.ts`、任务调用 POLICY 表、`CANONICAL_WHERE` 常量。
 
 ### 等待决定
 
