@@ -22,7 +22,7 @@ import { Readable } from 'node:stream'
 import { newRoutes, openapiCatchAll, type TaskSource } from '../env.js'
 import { postIdParam } from './post-shared.js'
 import { createLogger } from '../log.js'
-import { errors, fail } from '../openapi.js'
+import { errors, fail, postNotFound } from '../openapi.js'
 import { presignGetObject } from '../s3.js'
 import { isPublicLibraryPath, postAbsPath, resolveLibraryPath, targetDir, thumbnailPathFor } from '../paths.js'
 
@@ -58,7 +58,10 @@ function guessType(filePath: string): string | undefined {
   return MIME[path.extname(filePath).slice(1).toLowerCase()]
 }
 
-/** 这个文件里的 404 全是"图不在"这一族。 */
+/**
+ * "图不在"这一族 404。`.pictoria/` 下的路径也回这一条、文案一样 —— 不能让响应透露"这里
+ * 有个受保护的文件"。post id 本身不存在是另一回事，用通用的 `postNotFound`。
+ */
 function notFound(detail: string) {
   return fail(404, 'NotFound', detail)
 }
@@ -171,7 +174,7 @@ imagesRoutes.openapi(
     const { post_id: postId } = c.req.valid('param')
     const post = getPostPath(c.var.db, postId)
     if (!post)
-      return notFound(`Post with id ${postId} not found`)
+      return postNotFound(postId)
 
     const absPath = postAbsPath(post.fullPath)
     if (!isPublicLibraryPath(absPath))
@@ -212,7 +215,7 @@ imagesRoutes.openapi(
     const { post_id: postId } = c.req.valid('param')
     const post = getPostPath(c.var.db, postId)
     if (!post)
-      return notFound(`Post with id ${postId} not found`)
+      return postNotFound(postId)
 
     const originalPath = postAbsPath(post.fullPath)
     if (!isPublicLibraryPath(originalPath) || !fs.existsSync(originalPath))

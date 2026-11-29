@@ -93,6 +93,12 @@ describe('按路径读图：拒绝 `.pictoria/`', () => {
     const id = t.insertPost('.pictoria', 'pictoria', 'sqlite')
     expect((await t.app.request(`/v2/images/original/id/${id}`)).status).toBe(404)
   })
+
+  it.each(['original', 'thumbnails'])('按 id：post 不存在 → 通用的 PostNotFoundError（%s）', async (kind) => {
+    const res = await setup().app.request(`/v2/images/${kind}/id/999`)
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'PostNotFoundError', detail: 'Post with id 999 not found.' })
+  })
 })
 
 // 扩展名表要覆盖 db 包认作图片的每一种（`IS_IMAGE_EXTS`）：漏掉一种，那种图就以没有
