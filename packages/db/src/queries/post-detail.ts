@@ -6,6 +6,7 @@
  */
 import { AESTHETIC_SCORES_TABLE, SCORERS } from '../scorers.js'
 import { placeholders } from '../sql.js'
+import { tagGroupDisplayRankSql } from '../tag-groups.js'
 import type BetterSqlite3 from 'better-sqlite3'
 
 /** `PostDetailPublic` 的列集合，与 Python 侧 `db/entities.POST_COLUMNS` 逐字一致。 */
@@ -120,14 +121,7 @@ export function fetchTagsByIds(
        LEFT JOIN tag_groups tg ON tg.id = t.group_id
        WHERE pht.post_id IN (${placeholders(ids.length)})
        ORDER BY pht.post_id,
-           CASE COALESCE(tg.name, '')
-               WHEN 'artist'    THEN 0
-               WHEN 'copyright' THEN 1
-               WHEN 'character' THEN 2
-               WHEN 'general'   THEN 3
-               WHEN 'meta'      THEN 4
-               ELSE 5
-           END,
+           ${tagGroupDisplayRankSql('tg.name')},
            t.name`,
     )
     .all(...ids)

@@ -15,6 +15,7 @@ import { placeholders } from '../sql.js'
 import { cosine, knn, unitVectors } from './vectors.js'
 import { scorerValuesFor } from './scores.js'
 import { SILVA } from '../scorers.js'
+import { MAX_POST_SCORE } from '../post-values.js'
 import type { Format } from '../formats.js'
 import { edgeKey } from './variant-edges.js'
 import {
@@ -274,10 +275,10 @@ export class Sampler {
     if (strategy !== 'stratified')
       return drawCandidates(this.sqlite, { extraWhere: '', extraParams: [], dimensions, n: count })
 
-    // 在旧的人工评分 1..5 上均分，每档内随机；某档抽干了就用随机候选补齐。
-    const perLevel = Math.max(1, Math.floor(count / 5))
+    // 在旧的人工评分 1..MAX_POST_SCORE 上均分，每档内随机；某档抽干了就用随机候选补齐。
+    const perLevel = Math.max(1, Math.floor(count / MAX_POST_SCORE))
     const picked: number[] = []
-    for (let level = 1; level <= 5; level++) {
+    for (let level = 1; level <= MAX_POST_SCORE; level++) {
       picked.push(...drawCandidates(this.sqlite, { extraWhere: 'AND p.score = ?', extraParams: [level], dimensions, n: perLevel }))
       if (picked.length >= count)
         return picked.slice(0, count)

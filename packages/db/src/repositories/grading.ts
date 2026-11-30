@@ -18,6 +18,7 @@
  * 一周内动过分的图不再出现：重打要隔开会话才算独立判断。
  */
 import type BetterSqlite3 from 'better-sqlite3'
+import { MAX_POST_SCORE, POST_RATING } from '../post-values.js'
 import { AESTHETIC_SCORES_TABLE, SILVA } from '../scorers.js'
 
 /** 抽中的原因。写分时以 `grade:<reason>` 作为 `post_score_events.source` 回传。 */
@@ -50,7 +51,7 @@ function modelGrade(silva: number): number {
 }
 
 function roundGrade(silva: number | null): number | null {
-  return silva == null ? null : Math.min(5, Math.max(1, Math.round(modelGrade(silva))))
+  return silva == null ? null : Math.min(MAX_POST_SCORE, Math.max(1, Math.round(modelGrade(silva))))
 }
 
 interface Candidate { id: number, score: number, silva: number | null }
@@ -215,10 +216,11 @@ export function gradingStats(sqlite: BetterSqlite3.Database, days = 30): Grading
   return { gradedToday, self: agreement(self), model: agreement(model) }
 }
 
-export const ANCHOR_GRADES = [5, 4, 3, 2, 1] as const
+/** 有参照图的档位：每个非零分，从高到低（`/v2/grading/anchors` 的返回顺序）。 */
+export const ANCHOR_GRADES: readonly number[] = Array.from({ length: MAX_POST_SCORE }, (_, i) => MAX_POST_SCORE - i)
 const ANCHORS_PER_GRADE = 3
-/** 参照图常驻屏幕，只从这些 rating 里选（1 = general，2 = sensitive）。 */
-const ANCHOR_RATINGS = '(1, 2)'
+/** 参照图常驻屏幕，只从这些 rating 里选。 */
+const ANCHOR_RATINGS = [POST_RATING.general, POST_RATING.sensitive]
 
 export interface GradingAnchor { grade: number, postId: number }
 
@@ -244,7 +246,7 @@ export function gradingAnchors(sqlite: BetterSqlite3.Database): GradingAnchor[] 
   const candidates = sqlite.prepare<[number, number], { id: number, file_path: string }>(
     `SELECT p.id, p.file_path FROM posts p `
     + `JOIN ${AESTHETIC_SCORES_TABLE} s ON s.post_id = p.id AND s.scorer = '${SILVA.name}' `
-    + `WHERE p.score = ? AND p.canonical_post_id IS NULL AND p.rating IN ${ANCHOR_RATINGS} `
+    + `WHERE p.score = ? AND p.canonical_post_id IS NULL AND p.rating IN (${ANCHOR_RATINGS.join(', ')}) `
     + `ORDER BY abs(? - (${SILVA.scoreExpr('s')})), p.id LIMIT 500`,
   )
   const insert = sqlite.prepare('INSERT INTO grading_anchors (grade, position, post_id) VALUES (?, ?, ?)')

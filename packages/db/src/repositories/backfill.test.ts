@@ -17,8 +17,8 @@ import { MIGRATIONS_DIR, runMigrations } from '../migrate.js'
 import { notifyRepending } from '../repending.js'
 import { resetFloors, scanIncomplete } from '../scan-floor.js'
 import { failureKey } from '../workers.js'
+import { CANONICAL_TAG_GROUPS } from '../tag-groups.js'
 import {
-  CANONICAL_TAG_GROUPS,
   countBasicsPending,
   countEmbeddingPending,
   countSilvaPending,

@@ -10,7 +10,9 @@ import type { TaggerResult, WorkerFailure } from '@pictoria/contracts'
 import type BetterSqlite3 from 'better-sqlite3'
 import { Buffer } from 'node:buffer'
 import { notifyRepending } from '../repending.js'
+import { POST_RATING, type PostRatingName } from '../post-values.js'
 import { readFloor, writeFloor } from '../scan-floor.js'
+import { CANONICAL_TAG_GROUPS, TAG_GROUP_COLORS, TAGGER_CATEGORY_GROUP } from '../tag-groups.js'
 import type { AestheticScorerName } from '../scorers.js'
 import { AESTHETIC_SCORES_TABLE } from '../scorers.js'
 import type { BackfillWorker } from '../workers.js'
@@ -441,41 +443,6 @@ export function clearMissingFiles(sqlite: BetterSqlite3.Database, postIds: reado
 // ─── tagger ───────────────────────────────────────────────────────────
 
 /**
- * tagger 产出的四个组的颜色 —— 颜色会显示在前端的 tag 徽章上。
- *
- * ⚠️ 这是**颜色表**，不是规范组的清单。规范组多一个 `meta`（见
- * `CANONICAL_TAG_GROUPS`），它没有专属颜色，取黑色兜底 —— PixAI Tagger 会产出 meta
- * 标签（WDTagger 不会），所以这一行差别现在也影响 tagger 而不只是导入器。
- */
-const TAG_GROUP_COLORS: Record<string, string> = {
-  general: '#006192',
-  character: '#8243ca',
-  artist: '#f30000',
-  copyright: '#00b300',
-}
-
-/**
- * 五个规范 tag 组，**按优先级排序**。承自已删除的
- * `server/commands.py::CANONICAL_TAG_GROUPS`，逐字相同（顺序也是）。
- *
- * 两件事都靠它：
- *
- * * **组必须存在**。两个导入器都拿 `ensureCanonicalTagGroups` 的结果当映射用
- *   （danbooru 侧 `for t, gid in type_to_group_id.items(): tag_string_{t}`，
- *   gallery-dl 侧 `type_to_group_id.get(group_name)`），组不在这张表里 = 那一类
- *   标签**根本不会被读**。少了 `meta` 的后果是每次 danbooru 导入静默丢掉
- *   `highres` / `absurdres` / `commentary` / `bad_id`，而读侧还在按它排序
- *   （`post-detail.ts`）和过滤（`filters.ts`）。
- * * **顺序即优先级**。一个标签同时出现在多个 `tag_string_*` 里时，先列的组赢
- *   （Python 侧 `_build_tag_to_group` 的 `setdefault`）。JS 的对象和 Python 的
- *   dict 都保插入顺序，JSON 也是，所以这个顺序一路传到 worker 都还在。
- */
-export const CANONICAL_TAG_GROUPS: readonly string[] = ['artist', 'character', 'copyright', 'general', 'meta']
-
-/** 规范组的颜色；`meta` 不在 tagger 的颜色表里，取黑色兜底（Python 时代就是这个值）。 */
-const CANONICAL_GROUP_COLOR = '#000000'
-
-/**
  * 标签还不是 `model` 打的、且没被拉黑的图片，按 id 升序。
  *
  * 两条待办，OR 在一起：
@@ -533,35 +500,19 @@ export function ensureCanonicalTagGroups(sqlite: BetterSqlite3.Database): Record
   const out: Record<string, number> = {}
   sqlite.transaction(() => {
     for (const name of CANONICAL_TAG_GROUPS) {
-      insert.run(name, TAG_GROUP_COLORS[name] ?? CANONICAL_GROUP_COLOR)
+      insert.run(name, TAG_GROUP_COLORS[name])
       out[name] = select.get(name)!.id
     }
   })()
   return out
 }
 
-/** tagger 对一张图的输出。`tags` 的键是**模型的**类别名，见 `TAGGER_CATEGORY_GROUP`。 */
+/** tagger 对一张图的输出。`tags` 的键是**模型的**类别名，见 `TAGGER_CATEGORY_GROUP`（`tag-groups.ts`）。 */
 export type TaggerRow = TaggerResult
 
-/**
- * 模型的标签类别 → 库里的 tag 组名。
- *
- * 只有一条不是恒等映射：PixAI 管画师叫 `style`，Danbooru 和这个库叫 `artist`。剩下四
- * 条写出来是为了让这张表同时充当**白名单** —— 不在表里的类别（未来模型多出来的一类）
- * 被显式丢掉并算作一次异常，而不是悄悄落进一个不存在的组、或者 `groups[undefined]`
- * 解出 `undefined` 之后把标签写成无组。
- */
-const TAGGER_CATEGORY_GROUP: Record<string, string> = {
-  general: 'general',
-  character: 'character',
-  copyright: 'copyright',
-  style: 'artist',
-  meta: 'meta',
-}
-
-/** `general`/`sensitive`/`questionable`/`explicit` → 1..4，其余 0。与 Python 侧同表。 */
+/** tagger 的 rating 名 → `posts.rating` 的整数（`POST_RATING`），不认识的名字 0。 */
 export function ratingToInt(rating: string): number {
-  return ({ general: 1, sensitive: 2, questionable: 3, explicit: 4 } as Record<string, number>)[rating] ?? 0
+  return Object.hasOwn(POST_RATING, rating) ? POST_RATING[rating as PostRatingName] : 0
 }
 
 /**
@@ -569,7 +520,7 @@ export function ratingToInt(rating: string): number {
  *
  * 整批去重的理由是规模：一个 `1girl` 在一批 16 张里出现 16 次，upsert 一次就够。
  *
- * 不在 `TAGGER_CATEGORY_GROUP` 里的类别会抛 —— 见那张表的注释。
+ * 不在 `TAGGER_CATEGORY_GROUP` 里的类别会抛 —— 见那张表的注释（`tag-groups.ts`）。
  */
 function flattenTaggerTags(rows: TaggerRow[]): {
   byGroup: Map<string, Set<string>>

@@ -4,7 +4,7 @@
  */
 import { createRoute, z } from '@hono/zod-openapi'
 import { rotateTask } from '@pictoria/contracts'
-import { bulkUpdateField, clearCanonical, GRADING_SOURCES, getPostPath, groupHeadOf, groupTogether, makeCanonical, markDifferent, postExists, touchAccessed, updateField, updateForRotate } from '@pictoria/db'
+import { bulkUpdateField, clearCanonical, GRADING_SOURCES, getPostPath, groupHeadOf, groupTogether, makeCanonical, markDifferent, MAX_POST_RATING, MAX_POST_SCORE, postExists, touchAccessed, updateField, updateForRotate } from '@pictoria/db'
 import { type AppEnv, newRoutes } from '../env.js'
 import type { Context } from 'hono'
 import { boolQuery, OK, errors, fail, postNotFound } from '../openapi.js'
@@ -13,12 +13,9 @@ import { postAbsPath, thumbnailPathFor } from '../paths.js'
 import { deletePostFiles } from '../post-files.js'
 import { postDetailResponse, postIdParam } from './post-shared.js'
 
-const MAX_POST_SCORE = 5
-const MAX_POST_RATING = 4
-
 const ScoreUpdate = z
   .object({
-    score: z.int().min(0).max(MAX_POST_SCORE).describe('Score from 0 to 5.'),
+    score: z.int().min(0).max(MAX_POST_SCORE).describe(`Score from 0 to ${MAX_POST_SCORE}.`),
     // 写进 post_score_events.source。形状收死：这一列是给训练侧按情境切数据用的，
     // 放任自由文本进来，日后就没人说得清某个值是什么意思。
     source: z.enum(GRADING_SOURCES).optional()
