@@ -56,6 +56,7 @@ const PAGE_TITLE_KEYS: Partial<Record<string, string>> = {
   test: 'route.test',
   annotate: 'route.annotate',
   grade: 'route.grade',
+  board: 'route.board',
   settings: 'route.settings',
   notFound: 'route.notFound',
 }

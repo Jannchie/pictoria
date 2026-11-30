@@ -140,6 +140,8 @@ export const queryKeys = {
   gradingStats: ['grading', 'stats'] as const,
   /** The quick-grade page's fixed reference pictures. */
   gradingAnchors: ['grading', 'anchors'] as const,
+  /** The tier board's running totals and measured anchoring. */
+  boardStats: ['board', 'stats'] as const,
   /** Per-post annotation history (ref-keyed for reactive per-post caching). */
   annotations: (postId: MaybeRef<number | undefined>) => ['annotations', postId] as const,
   /** Prefix matching every per-post annotation history. */

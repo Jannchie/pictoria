@@ -612,6 +612,116 @@ export type GenerateListwiseIn = {
 };
 
 /**
+ * BoardDealPublic
+ */
+export type BoardDealPublic = {
+    /**
+     * Identifies this deal; a deal can be submitted once.
+     */
+    dealId: string;
+    strategy: 'artist';
+    /**
+     * Share of pictures deliberately placed one tier off, to measure anchoring.
+     */
+    probeShare: number;
+    /**
+     * Shuffled. Show the pictures of a tier in this order.
+     */
+    items: Array<BoardDealItemPublic>;
+};
+
+/**
+ * BoardDealItemPublic
+ */
+export type BoardDealItemPublic = {
+    post: QueueItemPostPublic;
+    /**
+     * The model score this picture was dealt with. Send it back unchanged; the page must not show it.
+     */
+    modelScore: number;
+    /**
+     * The tier (1-5) to place the picture in. Usually the model's tier; a probe is one tier off.
+     */
+    shownTier: number;
+};
+
+/**
+ * BoardReceiptPublic
+ */
+export type BoardReceiptPublic = {
+    id: number;
+    moved: number;
+    kept: number;
+    untouched: number;
+    /**
+     * How many pictures of this board were probes. Only revealed here, after submitting.
+     */
+    probes: number;
+    /**
+     * Probes that were moved or confirmed.
+     */
+    probesActed: number;
+};
+
+/**
+ * BoardSubmitIn
+ */
+export type BoardSubmitIn = {
+    dealId: string;
+    dimension: 'color' | 'finish' | 'composition' | 'overall';
+    rubricVersion: string;
+    sessionId: string;
+    strategy: 'artist';
+    probeShare: number;
+    elapsedMs?: number | null;
+    /**
+     * Every dealt picture, in dealt order — the untouched ones too.
+     */
+    items: Array<BoardItemIn>;
+};
+
+/**
+ * BoardItemIn
+ */
+export type BoardItemIn = {
+    postId: number;
+    modelScore: number;
+    shownTier: number;
+    finalTier: number;
+    /**
+     * The user explicitly confirmed this picture where it was shown. A picture that was neither moved nor confirmed is recorded as untouched and is never used as a judgement.
+     */
+    confirmed: boolean;
+};
+
+/**
+ * BoardUndoIn
+ */
+export type BoardUndoIn = {
+    id: number;
+    sessionId: string;
+};
+
+/**
+ * BoardStatsPublic
+ */
+export type BoardStatsPublic = {
+    boards: number;
+    moved: number;
+    kept: number;
+    untouched: number;
+    /**
+     * Acted-on probes that were shown one tier above the model's.
+     */
+    probesUp: number;
+    probesDown: number;
+    /**
+     * Anchoring: 0 = where a probe ends up does not depend on where it was shown, 1 = pictures stay where they are put. Null until enough probes were acted on.
+     */
+    alpha: number | null;
+};
+
+/**
  * GradingCardPublic
  */
 export type GradingCardPublic = {
@@ -2175,6 +2285,114 @@ export type V2GenerateListwiseResponses = {
 };
 
 export type V2GenerateListwiseResponse = V2GenerateListwiseResponses[keyof V2GenerateListwiseResponses];
+
+export type V2DealBoardData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+    };
+    url: '/v2/annotations/board/deal';
+};
+
+export type V2DealBoardErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorBody;
+};
+
+export type V2DealBoardError = V2DealBoardErrors[keyof V2DealBoardErrors];
+
+export type V2DealBoardResponses = {
+    /**
+     * OK
+     */
+    200: BoardDealPublic;
+};
+
+export type V2DealBoardResponse = V2DealBoardResponses[keyof V2DealBoardResponses];
+
+export type V2SubmitBoardData = {
+    body: BoardSubmitIn;
+    path?: never;
+    query?: never;
+    url: '/v2/annotations/board';
+};
+
+export type V2SubmitBoardErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorBody;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+};
+
+export type V2SubmitBoardError = V2SubmitBoardErrors[keyof V2SubmitBoardErrors];
+
+export type V2SubmitBoardResponses = {
+    /**
+     * Created
+     */
+    201: BoardReceiptPublic;
+};
+
+export type V2SubmitBoardResponse = V2SubmitBoardResponses[keyof V2SubmitBoardResponses];
+
+export type V2UndoBoardData = {
+    body: BoardUndoIn;
+    path?: never;
+    query?: never;
+    url: '/v2/annotations/board/undo';
+};
+
+export type V2UndoBoardErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorBody;
+};
+
+export type V2UndoBoardError = V2UndoBoardErrors[keyof V2UndoBoardErrors];
+
+export type V2UndoBoardResponses = {
+    /**
+     * OK
+     */
+    200: DeletedPublic;
+};
+
+export type V2UndoBoardResponse = V2UndoBoardResponses[keyof V2UndoBoardResponses];
+
+export type V2BoardStatsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        dimension?: 'color' | 'finish' | 'composition' | 'overall';
+    };
+    url: '/v2/annotations/board/stats';
+};
+
+export type V2BoardStatsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorBody;
+};
+
+export type V2BoardStatsError = V2BoardStatsErrors[keyof V2BoardStatsErrors];
+
+export type V2BoardStatsResponses = {
+    /**
+     * OK
+     */
+    200: BoardStatsPublic;
+};
+
+export type V2BoardStatsResponse = V2BoardStatsResponses[keyof V2BoardStatsResponses];
 
 export type V2GradingDeckData = {
     body?: never;

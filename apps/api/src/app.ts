@@ -24,6 +24,7 @@ import { originGuard, originPolicyFromEnv } from './security.js'
 import { UrlImports } from './url-imports.js'
 import { annotationQueuesRoutes } from './routes/annotation-queues.js'
 import { annotationsRoutes } from './routes/annotations.js'
+import { boardRoutes } from './routes/board.js'
 import { commandsRoutes } from './routes/commands.js'
 import { danbooruImportsRoutes } from './routes/danbooru-imports.js'
 import { foldersRoutes } from './routes/folders.js'
@@ -118,6 +119,7 @@ export function createApp({
   app.route('/', tagWritesRoutes)
   app.route('/', annotationsRoutes)
   app.route('/', annotationQueuesRoutes)
+  app.route('/', boardRoutes)
   app.route('/', gradingRoutes)
   app.route('/', commandsRoutes)
   app.route('/', danbooruImportsRoutes)

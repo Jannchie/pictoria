@@ -39,6 +39,9 @@ export function toQueuePost(row: Record<string, any>, prefix = '') {
   }
 }
 
+/** 撤回类端点的响应：真正删掉了几行。 */
+export const DeletedPublic = z.object({ deleted: z.int() }).openapi('DeletedPublic')
+
 /**
  * 量表字段：2 / 3 / 5 级。写成三个 literal 的 union 而不是 `z.literal([2, 3, 5])`：zod-to-openapi
  * 把多值 literal 渲染成 `enum: [2]`（只取第一个），生成的客户端类型就只剩 `2`。

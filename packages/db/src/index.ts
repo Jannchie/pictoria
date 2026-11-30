@@ -30,6 +30,8 @@ export { clearCanonical, groupHeadOf, groupTogether, listGroupOverrides, makeCan
 export type { PostPath, PostTriple, PostTripleRow } from './repositories/posts.js'
 export { ANCHOR_GRADES, GRADING_REASONS, GRADING_SOURCES, gradingAnchors, gradingStats, sampleGradingDeck } from './repositories/grading.js'
 export type { AgreementStats, GradingAnchor, GradingPick, GradingReason, GradingSource, GradingStats } from './repositories/grading.js'
+export { BOARD_DEFAULT_SIZE, BOARD_MAX_SIZE, BOARD_MIN_SIZE, BOARD_STRATEGIES, BoardAlreadySubmittedError, boardShapeError, boardStats, recordBoard, retractBoard, sampleBoard } from './repositories/board.js'
+export type { BoardAction, BoardDeal, BoardDealItem, BoardEventIn, BoardItemIn, BoardReceipt, BoardStats, BoardStrategy } from './repositories/board.js'
 export { countPairwise, EDITABLE_KINDS, type EditableKind, editAnnotation, insertContentFlag, latestContentFlag, listAbsoluteForPost, listPairwiseForPost, listwiseShapeError, parseTimelineCursor, QueueItemAlreadyDoneError, recordAbsolute, recordListwise, recordPairwise, retractAnnotations, TIMELINE_MAX_LIMIT, timelinePage } from './repositories/annotations.js'
 export { MUTABLE_KINDS, VALID_CONTENT_FLAGS, VALID_DIMENSIONS, VALID_PAIRWISE_STRATEGIES, VALID_STRATEGIES, VALID_WINNERS } from './repositories/annotation-vocab.js'
 export type { AbsoluteStrategy, ContentFlag, Dimension, MutableKind, PairwiseStrategy, Winner } from './repositories/annotation-vocab.js'

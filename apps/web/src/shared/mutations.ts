@@ -2,11 +2,13 @@ import type { QueryClient } from '@tanstack/vue-query'
 import type { UndoableCommand } from './history'
 import type { ScorerKind } from './scorers'
 import type {
+  BoardReceiptPublic,
   V2EditAnnotationData,
   V2GenerateAbsoluteData,
   V2GenerateListwiseData,
   V2GeneratePairwiseData,
   V2SubmitAbsoluteData,
+  V2SubmitBoardData,
   V2SubmitContentFlagData,
   V2SubmitListwiseData,
   V2SubmitPairwiseData,
@@ -38,11 +40,13 @@ import {
   v2RotatePostImage,
   v2SetPostTagSource,
   v2SubmitAbsolute,
+  v2SubmitBoard,
   v2SubmitContentFlag,
   v2SubmitListwise,
   v2SubmitPairwise,
   v2TouchPost,
   v2UndoAnnotations,
+  v2UndoBoard,
   v2UngroupPost,
   v2UpdatePostCaption,
   v2UpdatePostRating,
@@ -789,6 +793,24 @@ export async function submitContentFlag(qc: QueryClient, body: V2SubmitContentFl
   const resp = await v2SubmitContentFlag({ body })
   invalidatePostAnnotations(qc, [body.postId])
   return resp.data?.ids ?? []
+}
+
+/**
+ * Submit one tier board. Resolves to the receipt: what each picture was recorded
+ * as, and how many of them were probes (only known once the board is in). A
+ * board writes no post scores, so no gallery cache is touched.
+ */
+export async function submitBoard(qc: QueryClient, body: V2SubmitBoardData['body']): Promise<BoardReceiptPublic> {
+  const resp = await v2SubmitBoard({ body, throwOnError: true })
+  void qc.invalidateQueries({ queryKey: queryKeys.boardStats })
+  return resp.data
+}
+
+/** Retract a board this session submitted. Resolves to whether it was still there to delete. */
+export async function undoBoard(qc: QueryClient, id: number, sessionId: string): Promise<boolean> {
+  const resp = await v2UndoBoard({ body: { id, sessionId }, throwOnError: true })
+  void qc.invalidateQueries({ queryKey: queryKeys.boardStats })
+  return resp.data.deleted > 0
 }
 
 /**

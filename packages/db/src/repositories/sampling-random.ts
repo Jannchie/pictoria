@@ -17,12 +17,22 @@ export function flipPair([a, b]: [number, number]): [number, number] {
 }
 
 /** 原地 Fisher-Yates。 */
-export function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [items[i], items[j]] = [items[j]!, items[i]!]
   }
   return items
+}
+
+/** 从 `pool` 里不放回地随机取 `n` 个（会改动 pool：取走的从中移除）。只洗前 `n` 位。 */
+export function takeRandom<T>(pool: T[], n: number, rng: () => number = Math.random): T[] {
+  const k = Math.max(0, Math.min(n, pool.length))
+  for (let i = 0; i < k; i++) {
+    const j = i + Math.floor(rng() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!]
+  }
+  return pool.splice(0, k)
 }
 
 /**

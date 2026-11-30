@@ -20,6 +20,7 @@ import {
   FILTERABLE_SCORERS,
   folderScoreAggregates,
   knn,
+  sampleBoard,
   sampleGradingDeck,
   searchByTextVector,
   unratedArtistPickIds,
@@ -64,7 +65,8 @@ function countAllTagsCancellable(db: SqliteHandle, f: PostFilter) {
  * 带过滤的 tag facet（`countAllTags`）要对过滤集的全部标签行 GROUP BY（真库 0.3–8 s），
  * `countByColumn` / `countByScorerBucket` / `aggregateStats` 扫整个过滤集（50–300 ms），
  * `unratedArtistPickIds` 约 0.2–1.3 s，快速打分的抽牌（`sampleGradingDeck`，整库读进内存再抽）
- * 0.6–1.6 s。放在主线程上，它们每一次都让所有请求一起排队。
+ * 0.6–1.6 s，分档板的发牌（`sampleBoard`，对全部没打过分的图按目录 GROUP BY）同一个量级。
+ * 放在主线程上，它们每一次都让所有请求一起排队。
  */
 export const READ_FNS = {
   knn,
@@ -79,6 +81,7 @@ export const READ_FNS = {
   unratedArtistPickIds,
   // 只传张数：rng 是函数，过不了结构化克隆，线程里用默认的 Math.random
   sampleGradingDeck: (db: SqliteHandle, count: number) => sampleGradingDeck(db, count),
+  sampleBoard: (db: SqliteHandle, count: number) => sampleBoard(db, count),
 } satisfies Record<string, (db: SqliteHandle, ...args: any[]) => unknown>
 
 export type ReadFnName = keyof typeof READ_FNS

@@ -15,11 +15,13 @@
  * 是在用更吵的读数覆盖旧分；留两成足够把自洽度盯住，等参照图（`gradingAnchors`）把它
  * 拉上来再调回去。
  *
- * 一周内动过分的图不再出现：重打要隔开会话才算独立判断。
+ * 一周内动过分的图不再出现：重打要隔开会话才算独立判断。一周内上过分档板的图同理 ——
+ * 板是把模型的档位摆给你看的（`board.ts`），刚看过答案就不叫盲打了。
  */
 import type BetterSqlite3 from 'better-sqlite3'
 import { MAX_POST_SCORE, POST_RATING } from '../post-values.js'
 import { AESTHETIC_SCORES_TABLE, SILVA } from '../scorers.js'
+import { takeRandom } from './sampling-random.js'
 
 /** 抽中的原因。写分时以 `grade:<reason>` 作为 `post_score_events.source` 回传。 */
 export const GRADING_REASONS = ['new', 'random', 'suspect'] as const
@@ -50,7 +52,8 @@ function modelGrade(silva: number): number {
   return silva * SILVA.scale + SILVA.offset
 }
 
-function roundGrade(silva: number | null): number | null {
+/** SILVA 的 [0,1] 分 → 四舍五入到 1~MAX_POST_SCORE 的档位；没有模型分时为 null。分档板按它预排。 */
+export function roundGrade(silva: number | null): number | null {
   return silva == null ? null : Math.min(MAX_POST_SCORE, Math.max(1, Math.round(modelGrade(silva))))
 }
 
@@ -62,18 +65,6 @@ function disagreement(c: Candidate): number {
     return 0
   const excess = Math.abs(c.score - modelGrade(c.silva)) - AGREE_RADIUS
   return excess > 0 ? excess * excess : 0
-}
-
-/** 从 `pool` 里不放回地随机取 `n` 个（会改动 pool：取走的从中移除）。 */
-function takeRandom<T>(pool: T[], n: number, rng: () => number): T[] {
-  const k = Math.max(0, Math.min(n, pool.length))
-  for (let i = 0; i < k; i++) {
-    const j = i + Math.floor(rng() * (pool.length - i))
-    const tmp = pool[i]!
-    pool[i] = pool[j]!
-    pool[j] = tmp
-  }
-  return pool.splice(0, k)
 }
 
 /** 按权重不放回抽样（Efraimidis–Spirakis：取 `u^(1/w)` 最大的 n 个）。权重 <= 0 的不参与。 */
@@ -120,11 +111,16 @@ export function sampleGradingDeck(
   count: number,
   rng: () => number = Math.random,
 ): GradingPick[] {
+  // 最近被人看过的组：打过分的，和上过分档板的（板上看得到模型的档位）。
+  const since = `datetime('now', '-${RETEST_COOLDOWN_DAYS} days')`
   const recent = new Set(
     sqlite
       .prepare<[], { head: number }>(
-        'SELECT DISTINCT COALESCE(p.canonical_post_id, p.id) AS head FROM post_score_events e '
-        + `JOIN posts p ON p.id = e.post_id WHERE e.created_at > datetime('now', '-${RETEST_COOLDOWN_DAYS} days')`,
+        'SELECT COALESCE(p.canonical_post_id, p.id) AS head FROM post_score_events e '
+        + `JOIN posts p ON p.id = e.post_id WHERE e.created_at > ${since} `
+        + 'UNION SELECT COALESCE(p.canonical_post_id, p.id) FROM board_annotation_items i '
+        + 'JOIN board_annotations b ON b.id = i.board_id JOIN posts p ON p.id = i.post_id '
+        + `WHERE b.created_at > ${since}`,
       )
       .all()
       .map(r => r.head),

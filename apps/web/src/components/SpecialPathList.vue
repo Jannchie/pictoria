@@ -14,6 +14,7 @@ const items: { path: string, icon: string, labelKey: string, keepQuery: boolean 
   { path: '/random', icon: 'i-tabler-arrows-cross', labelKey: 'nav.random', keepQuery: true },
   { path: '/annotate', icon: 'i-tabler-checklist', labelKey: 'nav.annotate', keepQuery: false },
   { path: '/grade', icon: 'i-tabler-star', labelKey: 'nav.grade', keepQuery: false },
+  { path: '/board', icon: 'i-tabler-layout-rows', labelKey: 'nav.board', keepQuery: false },
 ]
 
 const { data: allCount } = useQuery({

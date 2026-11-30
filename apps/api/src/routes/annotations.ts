@@ -40,7 +40,7 @@ import {
 import { newRoutes } from '../env.js'
 import { CREATED, OK, errors, fail, invalidRequest, validationError } from '../openapi.js'
 import { toIsoDateTime } from '../schemas.js'
-import { QueueItemPostPublic, ScaleSchema, toQueuePost } from './annotation-shared.js'
+import { DeletedPublic, QueueItemPostPublic, ScaleSchema, toQueuePost } from './annotation-shared.js'
 import { postIdParam } from './post-shared.js'
 
 
@@ -62,7 +62,6 @@ function alreadyDoneOrThrow(err: unknown) {
 type Scale = z.infer<typeof ScaleSchema>
 
 const InsertedPublic = z.object({ inserted: z.int(), ids: z.array(z.int()) }).openapi('InsertedPublic')
-const DeletedPublic = z.object({ deleted: z.int() }).openapi('DeletedPublic')
 const UpdatedPublic = z.object({ updated: z.int() }).openapi('UpdatedPublic')
 
 const PairwiseCountPublic = z

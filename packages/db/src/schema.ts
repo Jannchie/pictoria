@@ -278,6 +278,39 @@ export const gradingAnchors = sqliteTable('grading_anchors', {
   postId: integer('post_id').notNull(),
 }, t => [primaryKey({ columns: [t.grade, t.position] })])
 
+/** 分档板：一屏按模型分预排、人工改档的图（见 0027_board_annotations.sql）。 */
+export const boardAnnotations = sqliteTable('board_annotations', {
+  id: integer('id').primaryKey(),
+  createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
+  /** 发牌时给的 id，UNIQUE：同一块板提交两次撞它。 */
+  dealId: text('deal_id').notNull(),
+  dimension: text('dimension').notNull(),
+  rubricVersion: text('rubric_version').notNull(),
+  sessionId: text('session_id').notNull(),
+  /** 预排用的打分器。 */
+  scorer: text('scorer').notNull(),
+  /** 这一屏的采样方式。 */
+  strategy: text('strategy').notNull(),
+  /** 发牌时的探针比例。 */
+  probeShare: real('probe_share').notNull(),
+  elapsedMs: integer('elapsed_ms'),
+})
+
+export const boardAnnotationItems = sqliteTable('board_annotation_items', {
+  boardId: integer('board_id').notNull().references(() => boardAnnotations.id, { onDelete: 'cascade' }),
+  /** 发牌顺序（档内的呈现顺序）。 */
+  position: integer('position').notNull(),
+  postId: integer('post_id').notNull(),
+  /** 发牌那一刻的模型原生分。 */
+  modelScore: real('model_score').notNull(),
+  modelTier: integer('model_tier').notNull(),
+  /** 摆出来的档位；与 model_tier 不同的是探针。 */
+  shownTier: integer('shown_tier').notNull(),
+  finalTier: integer('final_tier').notNull(),
+  /** SQL 侧有 CHECK (action IN ('moved','kept','untouched'))。 */
+  action: text('action').$type<'moved' | 'kept' | 'untouched'>().notNull(),
+}, t => [primaryKey({ columns: [t.boardId, t.position] })])
+
 // ---------------------------------------------------------------- 内部 / 虚表
 
 export const schemaVersions = sqliteTable('_schema_versions', {

@@ -155,6 +155,15 @@ export const shortcuts = {
     grade: { keys: scoreRange, range: true, descKey: 'shortcuts.gradeGive' },
     prevNext: { keys: ['ArrowLeft', 'ArrowRight'], descKey: 'shortcuts.gradeMove' },
   },
+  board: {
+    tier: { keys: scoreRange, range: true, descKey: 'shortcuts.boardTier' },
+    confirm: { keys: ['Space'], descKey: 'shortcuts.boardConfirm' },
+    open: { keys: ['Enter', 'V'], descKey: 'shortcuts.boardOpen' },
+    reset: { keys: ['Backspace', 'Delete'], descKey: 'shortcuts.boardReset' },
+    lightboxStep: { keys: ['ArrowLeft', 'ArrowRight'], descKey: 'shortcuts.boardLightboxStep' },
+    lightboxClose: { keys: ['Enter'], descKey: 'shortcuts.boardLightboxClose' },
+    submit: { keys: ['Mod+Enter'], descKey: 'shortcuts.boardSubmit' },
+  },
 } as const satisfies Record<string, Record<string, ShortcutDef>>
 
 export type ShortcutGroupId = keyof typeof shortcuts
@@ -169,6 +178,7 @@ const GROUP_TITLES: Record<ShortcutGroupId, string> = {
   palette: 'shortcuts.palette',
   annotation: 'shortcuts.annotation',
   grade: 'shortcuts.grade',
+  board: 'shortcuts.board',
 }
 
 /** The catalogue as ordered groups × entries, for rendering. */
