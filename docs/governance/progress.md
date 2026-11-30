@@ -29,6 +29,8 @@ Python worker 与工具链。结论分拣进 `backlog.md`。
 | `58f00dfd` | `UrlImportStatus` / 队列状态 / 调度器状态的 zod 归拥有者模块，类型 `z.infer`，删掉手写 interface | OpenAPI dump 前后逐字节相同 |
 | `713c1883` | `tag-groups.ts`：一张表派生组名、颜色、显示顺序、导入优先级、tagger 映射（两种顺序有意不同，写在文件头）；`post-values.ts`：`MAX_POST_SCORE` / `POST_RATING`，路由校验、`ratingToInt`、grading 参照图、分层抽样都读它；`ratingToInt` 对原型键返回函数的问题顺手修掉 | 既有 db / api 测试 |
 | `b24219b9` | cairnq 在 api / contracts / pyproject 三处的版本钉必须一致 | `cairnq-version.test.ts` |
+| `b0c3c914` | 分档板（tier board）合入；合入前 `/simplify` 四路复审：档位改由 `MAX_POST_SCORE` / `SCORE_LEVELS` 派生（删掉没人用的 `BOARD_TIERS` 和 4 处写死的 1–5）；洗牌复用 `sampling-random` 的 `shuffle` / `takeRandom`（第三份 Fisher-Yates 删掉）；quick grade 的冷却期两条查询并成一条 UNION；拖动时只有拖影跟手，不再每个 pointermove 重渲染整块板；卡片键从快捷键目录读；`act()` 返回是否改动，三个包装不再重复纯函数的判断 | 既有 board 测试 |
+| `e8ec016a` | web 的 `MAX_POST_SCORE` / `MAX_POST_RATING` 注释指向已删的 `shared.py`，改为和 `post-values.ts` 对拍 | `ratings.test.ts` |
 
 评估后不做的（原因见 `backlog.md` 的 `[-]`）：集中的 `config.ts`、任务调用 POLICY 表、`CANONICAL_WHERE` 常量。
 

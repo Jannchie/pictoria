@@ -23,6 +23,15 @@ P3 = 清理。
   `services/gallery_dl_import.py`、`scripts/_silva_dataset.py`）。
 
 - [ ] P3 标注会话 / Grade 的**按键提示条**（`hints` 里的 `'Space'`、`'Esc'`、`'←'`）仍是手写显示串，没从目录取；`annotation.rate` 的键没从 `KEY_ROWS` 派生（`KEY_ROWS` 在 composables，shared 引它有反向依赖）；`useGalleryGrid` 的 `TOGGLE_KEYS` 在目录外多绑 `Ctrl+Space`。
+## 分档板合入时的复审遗留（2026-12-01 `/simplify`，`b0c3c914`）
+
+- [?] P1 **发牌无状态，发牌事实由客户端回传**：`modelScore` / `shownTier` / 探针身份都随提交带回，服务端只能用 `boardShapeError` 做弱校验，锚定率 α 的可信度落在客户端上。更深的改法是发牌即落一行 pending deal，提交只带 `dealId` + 每张的 `finalTier` / `confirmed`。是产品设计，等你定。
+- [ ] P2 大图层（遮罩、底栏、导航、`useLayer` + `useFocusTrap`、~70 行 CSS）从 `ListwiseAnnotationSession.vue` 逐行复制到 `Board.vue` → 抽 `components/annotate/AnnotationLightbox.vue`；拖拽同理可抽 `usePointerDrag`；`.board-stats` 抄 `.grade-stats`。
+- [ ] P2 「SILVA 分 → 档位」（`roundGrade`）住在 grading 仓库，且与 A–E 桶是两套切法（5 档 ≥0.875，A ≥0.8）→ 挂到 `ScorerSpec` 上，并写明两套为何并存。
+- [ ] P3 `board.ts` 手写 SILVA inner join；`ScorerSpec.joinSql` 只有 LEFT（和已有的 “score 表 join 手写” 合并处理）。
+- [ ] P3 `BOARD_ACTIONS` 运行时数组只为推类型，`schema.ts` 又写一遍三个值。
+- [ ] P3 board 的大图提示条 `'Space'` / `'⌫'` / `'Esc'` 仍是手写显示串（同上方标注会话那条）。
+- [ ] P3 发牌每次整库扫未打分图做 GROUP BY（读线程里 0.6–1.6 s）；如果连发变慢，缓存各目录计数。
 ## 后端（apps/api · packages/db · packages/contracts）
 
 - [x] P1 **任务队列手写在 10 个调用点**，和 `TASK_QUEUES` 不一致时任务进了没人消费的队列、
