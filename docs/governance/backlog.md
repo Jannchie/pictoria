@@ -7,6 +7,21 @@ Python worker 与工具链）。每条都经读代码核实；行号是扫描当
 优先级：P1 = 有 bug 或会静默出错的平行实现；P2 = 单一来源 / 规范缺失，改一处要改多处；
 P3 = 清理。
 
+## 本轮改动的复审遗留（2026-11-30 `/simplify`，`be50fa78` 之后）
+
+- [ ] P2 **看图器的 clamp 是监听自身数据源再写回的 sync watcher**（`PostDetail.vue`）。
+  拖动 bug 的根：以后任何 `computed` / `watchEffect` 写 `x`/`y`/`scale` 都会重演。
+  改成写入时 clamp（`setPosition`，或原始值 + clamp 后的 computed）；现在只有注释和
+  `postDetailPan.test.ts` 在拦。全仓其它 sync watcher 已查过，没有同类写法。
+- [ ] P2 **worker payload 校验要每个 handler 自己记得调**：在 `main.py` 的分发点按任务名
+  查一张顶层字段表统一 `require`，再用 pytest 和 fixtures 逐键比对；handler 只留嵌套项。
+- [ ] P3 **队列挂在句柄上而不是任务上**：`withCallDefaults` 要在真句柄和每个测试 fake 上
+  各包一次。若 cairnq 的 `TaskDef` 能带 queue，就让 `queueOf` 读任务本身。
+- [ ] P3 **根目录三种拼法**（URL 的 `'@'`、filter / DB 的 `'.'`、上传 API 的 `null`）各调用点
+  手写转换；可在 `galleryView.ts` 给具名转换。
+- [ ] P3 「先到的组优先」的 tag→group 规则三份（`worker/importers.py`、
+  `services/gallery_dl_import.py`、`scripts/_silva_dataset.py`）。
+
 ## 后端（apps/api · packages/db · packages/contracts）
 
 - [x] P1 **任务队列手写在 10 个调用点**，和 `TASK_QUEUES` 不一致时任务进了没人消费的队列、

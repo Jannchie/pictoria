@@ -23,6 +23,7 @@ Python worker 与工具链。结论分拣进 `backlog.md`。
 | `35f0111b` | web：配色方案单一实例（"跟随系统"在任何页面都生效）；上传 / URL 导入的缓存失效与删除一致；`routeFolder` / `routePostId` 取代 8 处各写各的路由读取；listwise「提交中」提示的非法 animation 声明；暗色下看不见的 `text-black`；9 处死的 `resp.error` 检查 | `design.test.ts` 新增两条守卫；`mutations.test.ts`、`galleryView.test.ts` |
 | `857ab8c8` | **用户报告的 bug**：缩放后无法拖动。`clampPosition` 是 sync watch，在设初始位置的 `watchEffect` 里同步运行，把 `x`/`y`/`scale` 记成了它的依赖，每次拖动 / 缩放都把画面弹回原位。e984f5bc 引入 | `postDetailPan.test.ts`（在旧代码上两条都红） |
 | `078aa525` | worker：单一下载器（gallery-dl 也有 `.part` 原子落盘与重试）；不再 `load_dotenv` 整个 `.env`；PIL / 日志 / 密钥在进程初始化里一次配好；`resolve_inside` 归 `paths.py`；所有 handler 先 `require` 校验 payload；`src/` 下零 sqlite3 | `test_download.py`、`test_worker_secrets.py` |
+| `be50fa78` | 合并后的 `/simplify` 复审（复用 / 简化 / 效率 / 层级四路）：上传的全库 COUNT 从每个文件一次改为每次拖放一次；`index.html` 首帧读的 key 没人写，浅色用户每次刷新先闪一帧深色；`routeFolder` 已覆盖非目录路由，删掉三处多余守卫；`require_each`；无 gate 的 403/429 重试前退避 | `colorScheme.test.ts`、`test_payload.py`、`mutations.test.ts` / `test_download.py` 新用例 |
 
 评估后不做的（原因见 `backlog.md` 的 `[-]`）：集中的 `config.ts`、任务调用 POLICY 表、`CANONICAL_WHERE` 常量。
 
