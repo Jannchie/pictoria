@@ -93,8 +93,6 @@ export const PAN_RATIO = 0.1
 /** 视口很小时的最小步长（px）。 */
 export const MIN_PAN_STEP = 24
 
-export const PAN_SHORTCUTS = ['Shift+ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Shift+ArrowDown'] as const
-
 /**
  * Shift+方向键对应的图片位移（图片左上角 x/y 的增量）。语义是「把视口往箭头
  * 方向移」—— 看图片右边的部分，图片本身向左移，所以符号与箭头相反。

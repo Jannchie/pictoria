@@ -15,6 +15,7 @@ import { useAPIError } from '@/composables/useAPIError'
 import { preloadImage } from '@/composables/usePostPrefetch'
 import { endReview, flagGlyph, prependEntry, pushCommand, submitAbsolute, submitContentFlag } from '@/shared'
 import { dimensionMeta } from '@/shared/annotationTypes'
+import { shortcuts } from '@/shared/shortcuts'
 import { useHotkey } from '@/ui/useHotkey'
 import { getPostImageURL } from '@/utils'
 import { matchesShortcut, shortcutKeys } from '@/utils/keyboard'
@@ -245,7 +246,7 @@ async function cycleFlag() {
     handleAPIError(error, t('annotate.error.flag'))
   }
 }
-useHotkey('0', () => void cycleFlag(), {
+useHotkey(shortcuts.annotation.flag.keys, () => void cycleFlag(), {
   when: () => noLayerOpen() && !!current.value,
   allowInWidgets: true,
   ignore: notForeign,
@@ -294,7 +295,7 @@ async function skipCurrent() {
 }
 // Space yields to a focused button (it activates it); the choice buttons never keep
 // focus from a mouse click, so the usual click-then-Space rhythm still skips.
-useHotkey('Space', () => void skipCurrent(), {
+useHotkey(shortcuts.annotation.skip.keys, () => void skipCurrent(), {
   when: () => noLayerOpen() && !!current.value && !submitting.value && !review.value,
   ignore: notForeign,
   repeat: false,

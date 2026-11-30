@@ -9,13 +9,14 @@ import { usePostNavAnnounce, usePostNavigation } from '@/composables/usePostNavi
 import { useAdjacentPostPrefetch } from '@/composables/usePostPrefetch'
 import { formatNumber } from '@/locale'
 import { isAnyDialogOpen, lastViewedPostId, showPostDetail } from '@/shared'
+import { shortcuts } from '@/shared/shortcuts'
 import { useLayer } from '@/ui/layers'
 import { useFocusReturn } from '@/ui/useFocusTrap'
 import { useHotkey } from '@/ui/useHotkey'
 import { getPostImageURL, getPostThumbnailURL } from '@/utils'
 import { focusElement, isFocusLost } from '@/utils/focus'
 import { isValueWidgetTarget } from '@/utils/keyboard'
-import { allowsViewKeys, clampScale, PAN_SHORTCUTS, panOffset } from '@/utils/postViewerKeys'
+import { allowsViewKeys, clampScale, panOffset } from '@/utils/postViewerKeys'
 
 const props = defineProps<{
   post: PostSimplePublic
@@ -363,15 +364,16 @@ const charKeyOptions = {
   ignore: (e: KeyboardEvent) => isValueWidgetTarget(e.target),
 }
 
-useHotkey(['ArrowLeft', 'ArrowRight'], (e) => {
+const KEYS = shortcuts.viewer
+useHotkey(KEYS.prevNext.keys, (e) => {
   navigateDetail(e.key === 'ArrowRight' ? 1 : -1)
 }, viewKeyOptions)
-useHotkey(PAN_SHORTCUTS, e => panBy(e.key), viewKeyOptions)
-useHotkey(['+', '='], () => zoomBy(1.1), charKeyOptions)
-useHotkey('-', () => zoomBy(1 / 1.1), charKeyOptions)
-useHotkey('0', toInit, charKeyOptions)
-useHotkey('\\', to1x, charKeyOptions)
-useHotkey(['f', 'Shift+F'], toggleFlipHorizontal, { ...charKeyOptions, repeat: false })
+useHotkey(KEYS.pan.keys, e => panBy(e.key), viewKeyOptions)
+useHotkey(KEYS.zoomIn.keys, () => zoomBy(1.1), charKeyOptions)
+useHotkey(KEYS.zoomOut.keys, () => zoomBy(1 / 1.1), charKeyOptions)
+useHotkey(KEYS.fit.keys, toInit, charKeyOptions)
+useHotkey(KEYS.actualSize.keys, to1x, charKeyOptions)
+useHotkey(KEYS.flip.keys, toggleFlipHorizontal, { ...charKeyOptions, repeat: false })
 
 const hintId = useId()
 const fileLabel = computed(() => `${post.value.fileName}.${post.value.extension}`)

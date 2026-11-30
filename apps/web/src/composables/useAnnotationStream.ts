@@ -8,6 +8,7 @@ import { removeEntries } from '@/shared/annotationTimeline'
 import { announce } from '@/shared/announce'
 import { dropCommand, pushCommand } from '@/shared/history'
 import { undoAnnotations } from '@/shared/mutations'
+import { shortcuts } from '@/shared/shortcuts'
 import { useHotkey } from '@/ui/useHotkey'
 import { focusElement } from '@/utils/focus'
 import { isForeignComposite, noLayerOpen, useProgressAnnouncer } from './useAnnotationKeymap'
@@ -437,7 +438,7 @@ export function useAnnotationSessionFrame(options: {
   const root = computed(() => shell.value?.root ?? null)
   const notForeign = (e: KeyboardEvent) => isForeignComposite(e.target, root.value)
 
-  useHotkey('Escape', onEscape, { when: noLayerOpen, allowInWidgets: true, ignore: notForeign })
+  useHotkey(shortcuts.annotation.exit.keys, onEscape, { when: noLayerOpen, allowInWidgets: true, ignore: notForeign })
 
   // The start button / queue row that launched the session is gone; keep focus
   // off <body> so screen readers land on the session.

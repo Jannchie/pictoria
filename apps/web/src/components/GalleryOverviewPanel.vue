@@ -9,6 +9,7 @@ import {
   galleryListFailed,
   postFilter,
   RATING_ICON,
+  RATING_LEVELS,
   ratingName,
   ratingVisual,
   SCORE_ICON,
@@ -61,7 +62,7 @@ const { stats, failed: statsFailed } = usePostsStatsQuery({ enabled: inLibraryVi
 // stays readable when one rating dominates.
 const ratingRows = computed(() => {
   const dist = stats.value?.ratingDistribution ?? []
-  const rows = [1, 2, 3, 4].map(r => ({
+  const rows = RATING_LEVELS.map(r => ({
     rating: r,
     ...ratingVisual(r),
     name: ratingName(r, t),

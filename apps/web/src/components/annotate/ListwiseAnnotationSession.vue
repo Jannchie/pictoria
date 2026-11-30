@@ -15,6 +15,7 @@ import { useAPIError } from '@/composables/useAPIError'
 import { preloadImage } from '@/composables/usePostPrefetch'
 import { formatNumber } from '@/locale'
 import { announce, prependEntry, submitListwise } from '@/shared'
+import { shortcuts } from '@/shared/shortcuts'
 import { PKbd } from '@/ui'
 import { useLayer } from '@/ui/layers'
 import { useFocusTrap } from '@/ui/useFocusTrap'
@@ -452,9 +453,10 @@ function skipGroup() {
 }
 
 const canAct = () => noLayerOpen() && !!current.value
-useHotkey('Enter', trySubmit, { when: canAct, ignore: notForeign, repeat: false })
-useHotkey('Mod+Enter', trySubmit, { when: canAct, allowInWidgets: true, ignore: notForeign, repeat: false })
-useHotkey('Space', skipGroup, { when: canAct, ignore: notForeign, repeat: false })
+const KEYS = shortcuts.annotation
+useHotkey(KEYS.submit.bindings.plain, trySubmit, { when: canAct, ignore: notForeign, repeat: false })
+useHotkey(KEYS.submit.bindings.anywhere, trySubmit, { when: canAct, allowInWidgets: true, ignore: notForeign, repeat: false })
+useHotkey(KEYS.skip.keys, skipGroup, { when: canAct, ignore: notForeign, repeat: false })
 
 // ── Lightbox: a modal dialog on the layer stack ─────────────────────────────
 const lightboxEl = useTemplateRef<HTMLElement>('lightboxEl')
@@ -467,9 +469,9 @@ const { isTop: lightboxOnTop } = useLayer(lightboxOpen, { el: () => lightboxEl.v
 // (cards never take focus from the mouse) → back to the session, not <body>.
 useFocusTrap(lightboxEl, lightboxOpen, { initialFocus: 'container', returnFocus: () => root.value })
 const lightboxActive = () => lightboxOpen.value && lightboxOnTop.value
-useHotkey(['ArrowLeft', 'ArrowRight'], e => lightboxStep(e.key === 'ArrowLeft' ? -1 : 1), { when: lightboxActive, allowInWidgets: true })
+useHotkey(KEYS.lightboxStep.keys, e => lightboxStep(e.key === 'ArrowLeft' ? -1 : 1), { when: lightboxActive, allowInWidgets: true })
 // Enter on the dialog itself closes it (as before); on a focused button it clicks it.
-useHotkey('Enter', closeLightbox, { when: lightboxActive, repeat: false })
+useHotkey(KEYS.lightboxClose.keys, closeLightbox, { when: lightboxActive, repeat: false })
 
 // 组变化时重置行序为呈现顺序；undo 已按提交序恢复过的组（成员集相同）不重置。
 watch(current, (cur) => {
@@ -615,7 +617,7 @@ const submitKeyAria = isMac ? 'Meta+Enter' : 'Control+Enter'
         <span class="listwise-card__rank" :class="{ 'listwise-card__rank--best': displayIndex(idx) === 0 }" aria-hidden="true">{{ displayIndex(idx) + 1 }}</span>
       </div>
       <div :id="helpId" class="sr-only">
-        {{ $t('annotate.listwise.sortHelp', { submitKey: formatShortcut('Mod+Enter') }) }}
+        {{ $t('annotate.listwise.sortHelp', { submitKey: formatShortcut(KEYS.submit.bindings.anywhere) }) }}
       </div>
 
       <!-- 提交/解码快的时候不该闪一下：动画带 160ms 延迟，短等待里它根本不出现 -->

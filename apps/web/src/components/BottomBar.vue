@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { formatAverage as fmtAvg, usePostsStatsQuery } from '@/composables/usePostsStatsQuery'
 import { formatNumber } from '@/locale'
-import { bottomBarInfo, currentPostList, galleryListFailed, RATING_LEVEL_SHORT_KEYS, ratingName, SCORE_ICON, selectedCount } from '@/shared'
+import { bottomBarInfo, currentPostList, galleryListFailed, RATING_LEVEL_SHORT_KEYS, RATING_LEVELS, ratingName, SCORE_ICON, selectedCount } from '@/shared'
 import { isLibraryView } from '@/shared/galleryView'
 import { isLeftCollapsed, isRightCollapsed, routeHasRightPane, toggleLeftPane, toggleRightPane } from '@/shared/paneLayout'
 import { shortcuts } from '@/shared/shortcuts'
@@ -22,7 +22,7 @@ const { stats, failed: statsFailed } = usePostsStatsQuery({ enabled: inLibraryVi
 
 const ratingCounts = computed(() => {
   const dist = stats.value?.ratingDistribution ?? []
-  return [1, 2, 3, 4]
+  return RATING_LEVELS
     .map(r => ({
       rating: r,
       shortKey: RATING_LEVEL_SHORT_KEYS[r - 1],

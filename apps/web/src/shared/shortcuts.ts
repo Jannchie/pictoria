@@ -1,11 +1,13 @@
 import type { ShortcutPlatformOptions } from '@/utils/keyboard'
 import { shortcutKeys } from '@/utils/keyboard'
+import { SCORE_LEVELS } from './ratings'
 
 /**
  * The app's keyboard shortcut catalogue — one list for the help sheet
- * (`components/ShortcutHelp.vue`), the command palette's hints, and (where the
- * binding is a plain `useHotkey` / `handleHotkey` call) the binding sites
- * themselves, so a key and its documentation cannot drift apart.
+ * (`components/ShortcutHelp.vue`), the command palette's hints, and every
+ * `useHotkey` / `handleHotkey` binding site, so a key and its documentation
+ * cannot drift apart. `src/test/shortcutBindings.test.ts` fails on a binding
+ * that spells its keys out instead of importing them from here.
  *
  * `keys` uses the foundation shortcut grammar (`'Mod+Shift+B'`, see
  * `@/utils/keyboard`); each item is an ALTERNATIVE binding. `descKey` is a
@@ -24,6 +26,8 @@ export interface ShortcutDef {
   readonly range?: boolean
   /** Pointer gesture instead of a key: an i18n key for the gesture name (Wheel, Drag). `keys` then holds only its modifiers (may be empty). */
   readonly gestureKey?: string
+  /** The alternatives by name, when they are bound separately (see `named`). */
+  readonly bindings?: Readonly<Record<string, string>>
 }
 
 export interface ShortcutEntry extends ShortcutDef {
@@ -39,11 +43,29 @@ export interface ShortcutGroup {
 const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'] as const
 const withMods = (mod: string, keys: readonly string[]) => keys.map(k => `${mod}+${k}`)
 
+/**
+ * For an entry whose alternatives are bound separately (each with its own
+ * guards): name them, and the binding sites import them by name —
+ * `shortcuts.global.openPalette.bindings.anywhere` — rather than by position
+ * in `keys`. `keys` is the same strings, in display order.
+ */
+function named<const T extends Record<string, string>>(bindings: T): { keys: T[keyof T][], bindings: T } {
+  return { keys: Object.values(bindings) as T[keyof T][], bindings }
+}
+
+/**
+ * The digit keys that score a post, 1..MAX_POST_SCORE. The catalogue shows
+ * them as one range; the binding sites (`useScoreHotkeys`, the grade page)
+ * register each of them.
+ */
+export const SCORE_KEYS: readonly string[] = SCORE_LEVELS.map(String)
+const scoreRange = [SCORE_KEYS[0], SCORE_KEYS.at(-1)!]
+
 export const shortcuts = {
   global: {
     // Two bindings with different guards (App.vue binds each): Mod+K works
     // even while typing; '/' is the quick one, but only outside text fields.
-    openPalette: { keys: ['/', 'Mod+K'], descKey: 'shortcuts.openPalette' },
+    openPalette: { ...named({ quick: '/', anywhere: 'Mod+K' }), descKey: 'shortcuts.openPalette' },
     openHelp: { keys: ['?'], descKey: 'shortcuts.openHelp' },
     toggleLeft: { keys: ['Mod+B'], descKey: 'pane.toggleLeft' },
     toggleRight: { keys: ['Mod+Shift+B'], descKey: 'pane.toggleRight' },
@@ -67,7 +89,7 @@ export const shortcuts = {
     openPost: { keys: ['Enter'], descKey: 'shortcuts.openPost' },
     deleteSelected: { keys: ['Delete', 'Mod+Backspace'], descKey: 'shortcuts.deleteSelected' },
     contextMenu: { keys: ['Shift+F10', 'ContextMenu'], descKey: 'gallery.keys.contextMenu' },
-    score: { keys: ['1', '5'], range: true, descKey: 'shortcuts.scoreSelected' },
+    score: { keys: scoreRange, range: true, descKey: 'shortcuts.scoreSelected' },
     columns: { keys: ['Ctrl'], gestureKey: 'shortcuts.wheel', descKey: 'shortcuts.columns' },
     dragSelect: { keys: [], gestureKey: 'shortcuts.drag', descKey: 'shortcuts.dragSelect' },
   },
@@ -76,7 +98,7 @@ export const shortcuts = {
     openViewer: { keys: ['Enter', 'Space'], descKey: 'shortcuts.fullscreen' },
     back: { keys: ['Escape'], descKey: 'post.keys.back' },
     deleteSelected: { keys: ['Delete'], descKey: 'shortcuts.deleteSelected' },
-    score: { keys: ['1', '5'], range: true, descKey: 'shortcuts.scorePost' },
+    score: { keys: scoreRange, range: true, descKey: 'shortcuts.scorePost' },
   },
   postTags: {
     menu: { keys: [], gestureKey: 'shortcuts.click', descKey: 'shortcuts.tagMenu' },
@@ -91,7 +113,7 @@ export const shortcuts = {
     zoomOut: { keys: ['-'], descKey: 'post.keys.zoomOut' },
     fit: { keys: ['0'], descKey: 'post.fitToViewport' },
     actualSize: { keys: ['\\'], descKey: 'post.actualSize' },
-    flip: { keys: ['F'], descKey: 'post.flipHorizontal' },
+    flip: { keys: ['F', 'Shift+F'], descKey: 'post.flipHorizontal' },
   },
   folderTree: {
     move: { keys: ['ArrowUp', 'ArrowDown'], descKey: 'shortcuts.treeMove' },
@@ -122,10 +144,16 @@ export const shortcuts = {
     exit: { keys: ['Escape'], descKey: 'shortcuts.annExit' },
     pick: { keys: ['ArrowLeft', 'ArrowRight'], descKey: 'shortcuts.annPick' },
     tie: { keys: ['ArrowDown'], descKey: 'shortcuts.annTie' },
-    submit: { keys: ['Enter', 'Mod+Enter'], descKey: 'shortcuts.annSubmit' },
+    submit: { ...named({ plain: 'Enter', anywhere: 'Mod+Enter' }), descKey: 'shortcuts.annSubmit' },
     grab: { keys: ['Space', 'Enter'], descKey: 'shortcuts.annGrab' },
     moveCard: { keys: ['Alt+ArrowUp', 'Alt+ArrowDown'], descKey: 'shortcuts.annMove' },
     enlarge: { keys: ['V'], descKey: 'shortcuts.annEnlarge' },
+    lightboxStep: { keys: ['ArrowLeft', 'ArrowRight'], descKey: 'shortcuts.annLightboxStep' },
+    lightboxClose: { keys: ['Enter'], descKey: 'shortcuts.annLightboxClose' },
+  },
+  grade: {
+    grade: { keys: scoreRange, range: true, descKey: 'shortcuts.gradeGive' },
+    prevNext: { keys: ['ArrowLeft', 'ArrowRight'], descKey: 'shortcuts.gradeMove' },
   },
 } as const satisfies Record<string, Record<string, ShortcutDef>>
 
@@ -140,6 +168,7 @@ const GROUP_TITLES: Record<ShortcutGroupId, string> = {
   folderTree: 'shortcuts.folderTree',
   palette: 'shortcuts.palette',
   annotation: 'shortcuts.annotation',
+  grade: 'shortcuts.grade',
 }
 
 /** The catalogue as ordered groups × entries, for rendering. */

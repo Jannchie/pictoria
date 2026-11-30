@@ -15,7 +15,7 @@ import { prefetchPost } from '@/composables/usePostPrefetch'
 import { commonValue } from '@/composables/useSelectedPostStats'
 import { provideGalleryTiles } from '@/composables/useViewportHiRes'
 import { formatNumber } from '@/locale'
-import { announce, clear as clearSelection, commitRating, commitRotate, commitScore, currentPostList, deletePosts, galleryListFailed, galleryScrollPositions, gridCursorId, lastViewedPostId, MAX_POST_RATING, MAX_POST_SCORE, postFilter, queryKeys, ratingName, ratingVisual, selectedCount, selectedIdList, selectOnly, setGridCursor, soleSelectedId, textSearchQuery, useInfinityPostsQuery, waterfallRowCount } from '@/shared'
+import { announce, clear as clearSelection, commitRating, commitRotate, commitScore, currentPostList, deletePosts, galleryListFailed, galleryScrollPositions, gridCursorId, lastViewedPostId, postFilter, queryKeys, RATING_LEVELS, ratingName, ratingVisual, SCORE_LEVELS, selectedCount, selectedIdList, selectOnly, setGridCursor, soleSelectedId, textSearchQuery, useInfinityPostsQuery, waterfallRowCount } from '@/shared'
 import { galleryViewNameKey, routeFolder } from '@/shared/galleryView'
 import { GRID_GAP, GRID_PAD } from '@/shared/gridLayout'
 import { copyPostPaths, revealPost } from '@/shared/postPaths'
@@ -205,7 +205,7 @@ useHotkey(GRID_OUTSIDE_SHORTCUTS, e => grid.handleOutsideKey(e), {
 
 // Escape clears the selection from anywhere in the gallery (inside the grid
 // the listbox handles it first). Open layers swallow Escape before this.
-useHotkey('Escape', () => clearSelection(), {
+useHotkey(shortcuts.gallery.clearSelection.keys, () => clearSelection(), {
   when: () => inGridScope() && selectedCount.value > 0,
   allowInWidgets: true,
 })
@@ -284,13 +284,13 @@ function selectionCommon(ids: readonly number[], read: (p: PostSimplePublic) => 
   return rows.every(p => p !== undefined) ? (commonValue(rows, read) ?? undefined) : undefined
 }
 
-/** A clearable 1..count radio row (score / rating): PMenu turns re-picking the checked one into `<prefix>-0`. */
-function radioRow(title: string, prefix: string, count: number, current: number | undefined, choice: (v: number) => PMenuItem): PMenuItem {
+/** A clearable radio row over `levels` (score / rating): PMenu turns re-picking the checked one into `<prefix>-0`. */
+function radioRow(title: string, prefix: string, levels: readonly number[], current: number | undefined, choice: (v: number) => PMenuItem): PMenuItem {
   return {
     role: 'row',
     title,
     clearValue: `${prefix}-0`,
-    items: Array.from({ length: count }, (_, i) => i + 1).map(v => ({ value: `${prefix}-${v}`, checked: v === current, ...choice(v) })),
+    items: levels.map(v => ({ value: `${prefix}-${v}`, checked: v === current, ...choice(v) })),
   }
 }
 
@@ -322,12 +322,12 @@ function buildMenu(): PMenuItem[] {
   items.push(
     { value: 'copy-path', title: n === 1 ? t('gallery.menuCopyPath') : t('gallery.menuCopyPaths'), icon: 'i-tabler-copy' },
     { role: 'divider' },
-    radioRow(t('post.scoreLabel'), 'score', MAX_POST_SCORE, selectionCommon(ids, p => p.score), v => ({
+    radioRow(t('post.scoreLabel'), 'score', SCORE_LEVELS, selectionCommon(ids, p => p.score), v => ({
       title: t('filter.star', { n: v }, v),
       short: String(v),
       shortcut: scoreShortcut(v),
     })),
-    radioRow(t('post.ratingLabel'), 'rating', MAX_POST_RATING, selectionCommon(ids, p => p.rating), (v) => {
+    radioRow(t('post.ratingLabel'), 'rating', RATING_LEVELS, selectionCommon(ids, p => p.rating), (v) => {
       const { icon, color } = ratingVisual(v)
       return { title: ratingName(v, t), icon, iconColor: color }
     }),

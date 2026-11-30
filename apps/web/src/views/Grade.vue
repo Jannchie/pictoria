@@ -10,16 +10,16 @@ import { noLayerOpen } from '@/composables/useAnnotationKeymap'
 import { useAPIError } from '@/composables/useAPIError'
 import { preloadImage } from '@/composables/usePostPrefetch'
 import { formatNumber } from '@/locale'
-import { gradePost } from '@/shared'
+import { gradePost, SCORE_LEVELS } from '@/shared'
 import { appendCards, EMPTY_DECK, grade, gradeSource, needsRefill, restoreGrade, step, verdict } from '@/shared/gradingDeck'
 import { queryKeys } from '@/shared/queryKeys'
+import { SCORE_KEYS, shortcuts } from '@/shared/shortcuts'
 import { useHotkey } from '@/ui/useHotkey'
 import { getPostImageURL, getPostThumbnailURL } from '@/utils'
 
 // Fast blind grading: one picture, ← / → to move, 1-5 to grade. What gets drawn
 // (new pictures vs. re-grades, and in what proportion) is decided server-side —
 // see `repositories/grading.ts` in @pictoria/db; this page only plays the deck.
-const GRADES = [1, 2, 3, 4, 5] as const
 const BATCH = 30
 const PRELOAD_AHEAD = 3
 
@@ -108,14 +108,11 @@ async function give(value: number) {
 }
 
 const active = () => noLayerOpen() && !!current.value
-for (const g of GRADES) {
+for (const g of SCORE_LEVELS) {
   useHotkey(String(g), () => void give(g), { when: active, repeat: false })
 }
-useHotkey('ArrowLeft', () => {
-  deck.value = step(deck.value, -1)
-}, { when: active })
-useHotkey('ArrowRight', () => {
-  deck.value = step(deck.value, 1)
+useHotkey(shortcuts.grade.prevNext.keys, (e) => {
+  deck.value = step(deck.value, e.key === 'ArrowLeft' ? -1 : 1)
 }, { when: active })
 
 function percent(a: AgreementPublic | undefined): string {
@@ -139,7 +136,7 @@ const reveal = computed(() => {
 })
 
 const hints = computed(() => [
-  { keys: ['1–5'], label: t('grade.keys.grade') },
+  { keys: [`${SCORE_KEYS[0]}–${SCORE_KEYS.at(-1)}`], label: t('grade.keys.grade') },
   { keys: ['←'], label: t('grade.keys.previous') },
   { keys: ['→'], label: t('grade.keys.next') },
 ])
@@ -232,7 +229,7 @@ const hints = computed(() => [
       <div class="px-4 py-3 border-t border-border-subtle flex shrink-0 gap-6 items-center justify-center">
         <div class="flex gap-2" role="group" :aria-label="$t('grade.gradeGroup')">
           <button
-            v-for="g in GRADES"
+            v-for="g in SCORE_LEVELS"
             :key="g"
             type="button"
             class="grade-key"

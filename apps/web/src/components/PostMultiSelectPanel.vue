@@ -24,6 +24,7 @@ import {
   ratingLevelNames,
   ratingName,
   SCORE_LEVEL_COLORS,
+  SCORE_LEVELS,
   selectAll,
   selectedCount,
   selectedIdList,
@@ -72,9 +73,9 @@ const RATING_LEVEL_NAMES = computed(() => ratingLevelNames(t))
 const RATING_FULL_LABELS = computed(() => [ratingName(0, t), ...RATING_LEVEL_NAMES.value])
 // Visual legend under the bar heading: "—" stands for the unrated/unscored bucket.
 const RATING_LEGEND = computed(() => ['—', ...RATING_SHORT.value].join(' · '))
-const SCORE_LEGEND = ['—', '1', '2', '3', '4', '5'].join(' · ')
+const SCORE_LEGEND = ['—', ...SCORE_LEVELS].join(' · ')
 const RATING_COLORS = ['var(--p-fg-subtle)', ...RATING_LEVEL_COLORS]
-const SCORE_LABELS = computed(() => [t('common.unscored'), '1', '2', '3', '4', '5'])
+const SCORE_LABELS = computed(() => [t('common.unscored'), ...SCORE_LEVELS.map(String)])
 // Quality ramp: low score = red, high score = green (0 = unscored, muted).
 const SCORE_COLORS = ['var(--p-fg-subtle)', ...SCORE_LEVEL_COLORS]
 

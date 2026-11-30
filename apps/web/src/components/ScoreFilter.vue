@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { v2GetScoreCount } from '@/api'
 import { useFacetFilter } from '@/composables/useFacetFilter'
+import { SCORE_LEVELS } from '@/shared/ratings'
 import FacetFilterPopover from './FacetFilterPopover.vue'
 
 const { t } = useI18n()
@@ -18,7 +19,7 @@ const { selected: scoreFilterData, toggle, count: scoreCount, optionCount, pct, 
 
 // Popover rows, best first; 0 = not scored yet. Typeahead is on the digit
 // (`String`): "3" jumps to three stars, "0" to unscored.
-const DISPLAY_ORDER = [5, 4, 3, 2, 1, 0]
+const DISPLAY_ORDER = [...SCORE_LEVELS.toReversed(), 0]
 
 function scoreName(score: number): string {
   return score === 0 ? t('filter.notScoredYet') : t('filter.star', { n: score }, score)

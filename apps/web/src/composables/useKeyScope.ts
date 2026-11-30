@@ -3,6 +3,7 @@ import { useActiveElement, useEventListener } from '@vueuse/core'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { focusedTreeFolder, isAnyDialogOpen, showPostDetail } from '@/shared'
+import { SCORE_KEYS } from '@/shared/shortcuts'
 import { shouldHandleHotkey } from '@/ui/useHotkey'
 import { isTypingTarget, isValueWidgetTarget } from '@/utils/keyboard'
 
@@ -102,9 +103,6 @@ export function useKeyScope(): ComputedRef<KeyScope> {
     isPostRoute: route.name === 'post',
   }))
 }
-
-/** 打分热键：1–5。 */
-const SCORE_KEYS = ['1', '2', '3', '4', '5'] as const
 
 /**
  * 纯函数：这次按键是否是一次打分，是则返回分数（1–5），否则 null。

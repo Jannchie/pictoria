@@ -10,6 +10,11 @@
 export const MAX_POST_RATING = 4
 export const MAX_POST_SCORE = 5
 
+/** The rating levels proper, 1..MAX_POST_RATING (G/S/Q/E) — 0 (unrated) is not one. */
+export const RATING_LEVELS: readonly number[] = Array.from({ length: MAX_POST_RATING }, (_, i) => i + 1)
+/** The score levels proper, 1..MAX_POST_SCORE — 0 (unscored) is not one. */
+export const SCORE_LEVELS: readonly number[] = Array.from({ length: MAX_POST_SCORE }, (_, i) => i + 1)
+
 /**
  * Per-level icon / colour for rating levels 1..MAX_POST_RATING (G/S/Q/E),
  * shared by the detail & multi-select rating selectors and the rating filter

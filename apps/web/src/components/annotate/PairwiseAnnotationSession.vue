@@ -15,6 +15,7 @@ import { preloadImage } from '@/composables/usePostPrefetch'
 import { formatNumber } from '@/locale'
 import { endReview, prependEntry, submitPairwise, winnerLabel } from '@/shared'
 import { dimensionMeta, PAIRWISE_STRATEGIES } from '@/shared/annotationTypes'
+import { shortcuts } from '@/shared/shortcuts'
 import { PKbd } from '@/ui'
 import { useHotkey } from '@/ui/useHotkey'
 import { getPostImageURL } from '@/utils'
@@ -194,12 +195,12 @@ const { notForeign } = useAnnotationSessionFrame({
 })
 const canDecide = () => noLayerOpen() && !!shown.value
 
-useHotkey(['ArrowLeft', 'ArrowRight', 'ArrowDown'], (e) => {
+useHotkey([...shortcuts.annotation.pick.keys, ...shortcuts.annotation.tie.keys], (e) => {
   decide(e.key === 'ArrowLeft' ? 'a' : e.key === 'ArrowRight' ? 'b' : 'tie')
 }, { when: canDecide, allowInWidgets: true, ignore: notForeign, repeat: false })
 // Space yields to a focused button (it activates it). The picture buttons never keep
 // focus from a mouse click, so click-then-Space still skips.
-useHotkey('Space', () => decide('skip'), { when: canDecide, ignore: notForeign, repeat: false })
+useHotkey(shortcuts.annotation.skip.keys, () => decide('skip'), { when: canDecide, ignore: notForeign, repeat: false })
 
 watch(() => [props.queue?.id, props.dimension] as const, () => {
   endReview() // the record belongs to the dimension it was judged in

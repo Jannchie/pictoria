@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { v2GetRatingCount } from '@/api'
 import { useFacetFilter } from '@/composables/useFacetFilter'
-import { RATING_ICON, ratingName, ratingVisual } from '@/shared/ratings'
+import { RATING_ICON, RATING_LEVELS, ratingName, ratingVisual } from '@/shared/ratings'
 import FacetFilterPopover from './FacetFilterPopover.vue'
 
 const { t } = useI18n()
@@ -19,7 +19,7 @@ const { selected: ratingFilterData, toggle, count: ratingCount, optionCount, pct
 })
 
 // Same order as the popover rows: real levels first, unrated last.
-const DISPLAY_ORDER = [1, 2, 3, 4, 0]
+const DISPLAY_ORDER = [...RATING_LEVELS, 0]
 const sortedSelection = computed(() =>
   [...ratingFilterData.value].sort((a, b) => DISPLAY_ORDER.indexOf(a) - DISPLAY_ORDER.indexOf(b)),
 )

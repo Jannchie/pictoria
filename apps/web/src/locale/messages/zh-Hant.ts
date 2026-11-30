@@ -432,6 +432,11 @@ const zhHant: MessageSchema = {
     annGrab: '排序：拿起 / 放下目前卡片',
     annMove: '排序：上移 / 下移目前卡片',
     annEnlarge: '排序：放大目前卡片',
+    annLightboxStep: '排序：在大圖中切換上一張 / 下一張',
+    annLightboxClose: '排序：關閉大圖',
+    grade: '快速評分',
+    gradeGive: '為這張圖評分',
+    gradeMove: '上一張 / 下一張',
   },
   overview: {
     clearAll: '全部清除',

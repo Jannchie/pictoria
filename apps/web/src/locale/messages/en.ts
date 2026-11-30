@@ -435,6 +435,11 @@ const en = {
     annGrab: 'Ranking: pick up / drop the focused card',
     annMove: 'Ranking: move the focused card up / down',
     annEnlarge: 'Ranking: enlarge the focused card',
+    annLightboxStep: 'Ranking, enlarged view: previous / next image',
+    annLightboxClose: 'Ranking: close the enlarged view',
+    grade: 'Quick grade',
+    gradeGive: 'Grade the picture',
+    gradeMove: 'Previous / next picture',
   },
   overview: {
     clearAll: 'Clear all',
