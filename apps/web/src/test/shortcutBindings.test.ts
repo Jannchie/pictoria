@@ -65,12 +65,13 @@ function firstArgument(text: string, start: number): string {
           return text.slice(start, i).trim()
         }
         depth--
-
         break
       }
-      default: { if (ch === ',' && depth === 0) {
-        return text.slice(start, i).trim()
-      }
+      case ',': {
+        if (depth === 0) {
+          return text.slice(start, i).trim()
+        }
+        break
       }
     }
   }
@@ -91,8 +92,8 @@ function spellsKeys(arg: string): boolean {
   return arg.startsWith('[') && STRING_LITERAL.test(arg)
 }
 
-function literalBindings(): string[] {
-  const out: string[] = []
+/** Every real binding call: `id` is `file — first argument`, the allowlist's key. */
+function* bindingCalls(): Generator<{ id: string, arg: string, line: string }> {
   for (const [file, text] of Object.entries(sources)) {
     const name = file.replace(/^\.\.\//, '')
     for (const m of text.matchAll(CALL)) {
@@ -102,13 +103,15 @@ function literalBindings(): string[] {
         continue
       }
       const arg = firstArgument(text, m.index + m[0].length)
-      const id = `${name} — ${arg}`
-      if (spellsKeys(arg) && !(id in ALLOWED)) {
-        out.push(`${id}    (${line})`)
-      }
+      yield { id: `${name} — ${arg}`, arg, line }
     }
   }
-  return out
+}
+
+function literalBindings(): string[] {
+  return [...bindingCalls()]
+    .filter(c => spellsKeys(c.arg) && !(c.id in ALLOWED))
+    .map(c => `${c.id}    (${c.line})`)
 }
 
 describe('shortcut bindings come from the catalogue', () => {
@@ -127,13 +130,7 @@ describe('shortcut bindings come from the catalogue', () => {
   })
 
   it('every allowlist entry still matches a call', () => {
-    const seen = new Set<string>()
-    for (const [file, text] of Object.entries(sources)) {
-      const name = file.replace(/^\.\.\//, '')
-      for (const m of text.matchAll(CALL)) {
-        seen.add(`${name} — ${firstArgument(text, m.index + m[0].length)}`)
-      }
-    }
+    const seen = new Set([...bindingCalls()].map(c => c.id))
     expect(Object.keys(ALLOWED).filter(id => !seen.has(id))).toEqual([])
   })
 })
