@@ -26,10 +26,37 @@
  * 含了等卡的时间，所以"剩余 ÷ 速度"就是这条循环按当前节奏跑完要多久。
  */
 
+import { z } from '@hono/zod-openapi'
+import { BACKFILL_WORKERS } from '@pictoria/db'
 import { yieldToEventLoop } from './event-loop.js'
 
-/** 前端可见的循环状态。`idle` = 最近一轮扫空；`working` = 正在消化积压；`error` = 最近一批抛了。 */
-export type LoopState = 'idle' | 'working' | 'error'
+/**
+ * 一条循环的快照，也是 `/v2/queues/status` 里 `loops[]` 的一项 —— 形状只在这里定义一次，
+ * 类型由它推导，路由直接拿它当响应 schema（同 `DanbooruImportJobSchema`）。
+ */
+export const LoopStatusSchema = z
+  .object({
+    key: z.string().openapi({ description: `循环名：${BACKFILL_WORKERS.map(k => `\`${k}\``).join(' / ')}。` }),
+    queue: z.string(),
+    // `idle` = 最近一轮扫空；`working` = 正在消化积压；`error` = 最近一批抛了。
+    state: z.enum(['idle', 'working', 'error']),
+    remaining: z.int().nullable().openapi({ description: '还剩多少条；`null` = 还没数出来（第一遍计数在后台进行中）。两次精确计数之间是估计值。' }),
+    processed: z.int().openapi({ description: '进程启动以来落库的条数。' }),
+    failed: z.int().openapi({ description: '进程启动以来被拉黑的条数。' }),
+    sessionDone: z.int().openapi({ description: '这一段忙碌期已完成的条数（进度条的分子）。' }),
+    // 这一段忙碌期里还没完成过批次时为 `null`。
+    ratePerSecond: z.number().nullable(),
+    // 速度或剩余未知时为 `null`。
+    etaSeconds: z.int().nullable(),
+    // 不在跑时为 `null`。
+    batchStartedAt: z.int().nullable().openapi({ description: 'epoch ms' }),
+    lastBatchAt: z.int().nullable().openapi({ description: 'epoch ms' }),
+    lastError: z.string().nullable(),
+  })
+  .openapi('QueueLoopStatus')
+
+export type LoopStatus = z.infer<typeof LoopStatusSchema>
+export type LoopState = LoopStatus['state']
 
 const RATE_WINDOW_MS = 10 * 60_000
 const MIN_COUNT_INTERVAL_MS = 20_000
@@ -47,28 +74,6 @@ interface Batch {
   start: number
   end: number
   done: number
-}
-
-export interface LoopStatus {
-  key: string
-  queue: string
-  state: LoopState
-  /** 还剩多少条；`null` = 还没数出来（刚开始忙、第一遍计数还在跑）。 */
-  remaining: number | null
-  /** 进程启动以来落库的条数。 */
-  processed: number
-  /** 进程启动以来被拉黑的条数。 */
-  failed: number
-  /** 这一段忙碌期（上次扫空之后）已经完成的条数 —— 进度条的分子。 */
-  sessionDone: number
-  /** 每秒条数；这一段忙碌期里还没完成过批次时为 `null`。 */
-  ratePerSecond: number | null
-  /** 预计还要多少秒；速度或剩余未知时为 `null`。 */
-  etaSeconds: number | null
-  /** 当前这一批开始的时间（epoch ms）；不在跑时为 `null`。 */
-  batchStartedAt: number | null
-  lastBatchAt: number | null
-  lastError: string | null
 }
 
 /** 全部循环共用的计数串行链，理由见文件头注第 2 条。 */
@@ -271,7 +276,19 @@ export function setSchedulerState(state: SchedulerState): void {
   scheduler = state
 }
 
-export function schedulerStatus(): { state: SchedulerState['kind'], error: string | null, loops: LoopStatus[] } {
+/**
+ * `/v2/queues/status` 里 `scheduler` 的形状：把 `SchedulerState` 摊平成 `state` + `error`。
+ * `schedulerStatus()` 把 `scheduler.kind` 直接填进 `state`，所以给 `SchedulerState` 加一个
+ * 阶段而不加进这个枚举，编译就过不去。
+ */
+export const SchedulerStatusSchema = z.object({
+  state: z.enum(['disabled', 'starting', 'retrying', 'running', 'failed']).openapi({ description: '`disabled` = `PICTORIA_SCHEDULER=0`；`starting` = 正在开任务库；`retrying` = 开库失败、退避重试中（见 `error`）；`failed` = 启动流程抛了、不再重试（见 `error`）。' }),
+  error: z.string().nullable().openapi({ description: '`retrying` / `failed` 时的错误；其余状态为 `null`。' }),
+})
+
+export type SchedulerStatus = z.infer<typeof SchedulerStatusSchema>
+
+export function schedulerStatus(): SchedulerStatus & { loops: LoopStatus[] } {
   return {
     state: scheduler.kind,
     error: 'error' in scheduler ? scheduler.error : null,

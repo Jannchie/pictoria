@@ -8,6 +8,7 @@ import type { SqliteHandle } from '@pictoria/db'
 import type { CairnQ } from 'cairnq'
 import type { TaskSource } from './env.js'
 import path from 'node:path'
+import { z } from '@hono/zod-openapi'
 import { urlDownloadTask, urlScanTask } from '@pictoria/contracts'
 import { ensureCanonicalTagGroups, listImportedFileNamesInDir, persistPostsWithTags } from '@pictoria/db'
 import { IMPORT_CHUNK_SIZE, runInChunks } from './chunked-import.js'
@@ -16,20 +17,36 @@ import { targetDir } from './paths.js'
 import { startSync } from './sync.js'
 
 const urlImportLog = createLogger('url-import')
-interface UrlImportStats { fetched: number, images: number, new: number, downloaded: number, failed: number }
+const GalleryDLStatsSchema = z
+  .object({
+    fetched: z.int().default(0),
+    images: z.int().default(0),
+    new: z.int().default(0),
+    downloaded: z.int().default(0),
+    failed: z.int().default(0),
+  })
+  .openapi('GalleryDLStats')
+
+type UrlImportStats = z.infer<typeof GalleryDLStatsSchema>
 
 /**
- * `/v2/cmd/import-from-url/status` 的 JSON。响应的 zod schema（`UrlImportStatus`）在
- * `routes/commands.ts`，这里是它要接住的形状 —— 每个字段都给出值，不靠 schema 的默认值。
+ * `/v2/cmd/import-from-url/status` 的 JSON —— 形状只在这里定义一次，路由直接拿它当
+ * 响应 schema（同 `DanbooruImportJobSchema`）。schema 上的默认值 / 可选是历史契约，
+ * 不能动；这边要接住的 `UrlImportStatusBody` 是它的 `Required` —— 每个字段都给出值，
+ * 不靠 schema 的默认值。
  */
-export interface UrlImportStatusBody {
-  state: 'idle' | 'running' | 'done' | 'failed'
-  url: string | null
-  stats: UrlImportStats | null
-  error: string | null
-  startedAt: string | null
-  finishedAt: string | null
-}
+export const UrlImportStatusSchema = z
+  .object({
+    state: z.enum(['idle', 'running', 'done', 'failed']).default('idle'),
+    url: z.string().nullable().optional(),
+    stats: z.union([GalleryDLStatsSchema, z.null()]).optional(),
+    error: z.string().nullable().optional(),
+    startedAt: z.string().nullable().optional(),
+    finishedAt: z.string().nullable().optional(),
+  })
+  .openapi('UrlImportStatus')
+
+export type UrlImportStatusBody = Required<z.infer<typeof UrlImportStatusSchema>>
 
 interface RunningUrlImport {
   kind: 'running'

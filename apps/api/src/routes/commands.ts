@@ -27,6 +27,7 @@ import { postDetailResponse, postIdParam } from './post-shared.js'
 import { PostDetailPublic, Result } from '../schemas.js'
 import { postAbsPath } from '../paths.js'
 import { startSync } from '../sync.js'
+import { UrlImportStatusSchema } from '../url-imports.js'
 import { embeddingSpec, runOneShot, silvaSpecs, taggerSpec } from '../workers.js'
 
 export const commandsRoutes = newRoutes()
@@ -295,27 +296,6 @@ commandsRoutes.openapi(
   },
 )
 
-const GalleryDLStats = z
-  .object({
-    fetched: z.int().default(0),
-    images: z.int().default(0),
-    new: z.int().default(0),
-    downloaded: z.int().default(0),
-    failed: z.int().default(0),
-  })
-  .openapi('GalleryDLStats')
-
-const UrlImportStatus = z
-  .object({
-    state: z.enum(['idle', 'running', 'done', 'failed']).default('idle'),
-    url: z.string().nullable().optional(),
-    stats: z.union([GalleryDLStats, z.null()]).optional(),
-    error: z.string().nullable().optional(),
-    startedAt: z.string().nullable().optional(),
-    finishedAt: z.string().nullable().optional(),
-  })
-  .openapi('UrlImportStatus')
-
 commandsRoutes.openapi(
   createRoute({
     method: 'post',
@@ -352,7 +332,7 @@ commandsRoutes.openapi(
     summary: 'ImportFromUrlStatus',
     description: 'Status of the current/last background URL import',
     responses: {
-      200: { description: OK, content: { 'application/json': { schema: UrlImportStatus } } },
+      200: { description: OK, content: { 'application/json': { schema: UrlImportStatusSchema } } },
     },
   }),
   c => c.json(c.var.urlImports.status(), 200),
