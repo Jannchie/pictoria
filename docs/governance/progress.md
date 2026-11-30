@@ -24,6 +24,11 @@ Python worker 与工具链。结论分拣进 `backlog.md`。
 | `857ab8c8` | **用户报告的 bug**：缩放后无法拖动。`clampPosition` 是 sync watch，在设初始位置的 `watchEffect` 里同步运行，把 `x`/`y`/`scale` 记成了它的依赖，每次拖动 / 缩放都把画面弹回原位。e984f5bc 引入 | `postDetailPan.test.ts`（在旧代码上两条都红） |
 | `078aa525` | worker：单一下载器（gallery-dl 也有 `.part` 原子落盘与重试）；不再 `load_dotenv` 整个 `.env`；PIL / 日志 / 密钥在进程初始化里一次配好；`resolve_inside` 归 `paths.py`；所有 handler 先 `require` 校验 payload；`src/` 下零 sqlite3 | `test_download.py`、`test_worker_secrets.py` |
 | `be50fa78` | 合并后的 `/simplify` 复审（复用 / 简化 / 效率 / 层级四路）：上传的全库 COUNT 从每个文件一次改为每次拖放一次；`index.html` 首帧读的 key 没人写，浅色用户每次刷新先闪一帧深色；`routeFolder` 已覆盖非目录路由，删掉三处多余守卫；`require_each`；无 gate 的 403/429 重试前退避 | `colorScheme.test.ts`、`test_payload.py`、`mutations.test.ts` / `test_download.py` 新用例 |
+| `e2a02206` | 快捷键目录成为所有 `useHotkey` / `handleHotkey` 绑定点的唯一来源（查看器、Grade、标注会话、命令面板）；修掉 flip 的漂移（目录 `F`，实绑 `f` / `Shift+F`）；Grade 页进帮助页；打分键与 rating / score 选项数组从 `MAX_POST_SCORE` / `MAX_POST_RATING` 派生（`RATING_LEVELS` / `SCORE_LEVELS`） | `shortcutBindings.test.ts`（改前抓到 21 处字面量） |
+| `cebf8a27` | `PostFilter` 的 zod 与 db interface 用严格相等的类型断言钉住，删掉 7 处 cast；查出 db 侧 `order` 多一个没人用的 `null` | 类型断言（漂移即 tsc 失败） |
+| `58f00dfd` | `UrlImportStatus` / 队列状态 / 调度器状态的 zod 归拥有者模块，类型 `z.infer`，删掉手写 interface | OpenAPI dump 前后逐字节相同 |
+| `713c1883` | `tag-groups.ts`：一张表派生组名、颜色、显示顺序、导入优先级、tagger 映射（两种顺序有意不同，写在文件头）；`post-values.ts`：`MAX_POST_SCORE` / `POST_RATING`，路由校验、`ratingToInt`、grading 参照图、分层抽样都读它；`ratingToInt` 对原型键返回函数的问题顺手修掉 | 既有 db / api 测试 |
+| `b24219b9` | cairnq 在 api / contracts / pyproject 三处的版本钉必须一致 | `cairnq-version.test.ts` |
 
 评估后不做的（原因见 `backlog.md` 的 `[-]`）：集中的 `config.ts`、任务调用 POLICY 表、`CANONICAL_WHERE` 常量。
 

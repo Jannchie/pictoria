@@ -22,6 +22,7 @@ P3 = 清理。
 - [ ] P3 「先到的组优先」的 tag→group 规则三份（`worker/importers.py`、
   `services/gallery_dl_import.py`、`scripts/_silva_dataset.py`）。
 
+- [ ] P3 标注会话 / Grade 的**按键提示条**（`hints` 里的 `'Space'`、`'Esc'`、`'←'`）仍是手写显示串，没从目录取；`annotation.rate` 的键没从 `KEY_ROWS` 派生（`KEY_ROWS` 在 composables，shared 引它有反向依赖）；`useGalleryGrid` 的 `TOGGLE_KEYS` 在目录外多绑 `Ctrl+Space`。
 ## 后端（apps/api · packages/db · packages/contracts）
 
 - [x] P1 **任务队列手写在 10 个调用点**，和 `TASK_QUEUES` 不一致时任务进了没人消费的队列、
@@ -32,17 +33,17 @@ P3 = 清理。
 - [x] P1 **路径 → (dir, name, ext) 三元组两份实现**：`sync.ts` 与 `routes/post-upload.ts`
   必须逐字一致，否则 sync 会删掉刚上传的文件；upload 为一个 `splitName` import 了整个
   有状态的 `sync.ts`。→ 收进 `paths.ts`。
-- [ ] P2 **响应 schema 双写**：zod（路由）+ 手写 interface（服务）——`UrlImportStatus`、
+- [x] P2 **响应 schema 双写**：zod（路由）+ 手写 interface（服务）——`UrlImportStatus`、
   `QueueLoopStatus` / `SchedulerState`。照 `DanbooruImportJobSchema` 的做法：zod 放在
   拥有者模块，类型 `z.infer`。
 - [x] P2 **标注枚举住在路由层**，db 收 `string` 再和字面量比：dimensions / strategies /
   content flags / userVerdict / arbitration_sampling / sort order。→ db 导出 `as const`
   数组，路由 `z.enum()`。
-- [ ] P2 **`PostFilter` zod 与 interface 两份**，靠 7 处 cast 连接。→ `satisfies`/类型测试，删 cast。
+- [x] P2 **`PostFilter` zod 与 interface 两份**，靠 7 处 cast 连接。→ `satisfies`/类型测试，删 cast。
 - [-] P2 「canonical post」谓词写了 ~12 遍：`p.canonical_post_id IS NULL` 就是这一列的定义本身，不是会漂移的规则；表别名各处不同，常量不携带额外信息。
-- [ ] P2 **tag group 知识散在 `backfill.ts` 和 `post-detail.ts`**（名字、颜色、显示顺序、
+- [x] P2 **tag group 知识散在 `backfill.ts` 和 `post-detail.ts`**（名字、颜色、显示顺序、
   tagger 映射，两份顺序不同）→ `tag-groups.ts`。
-- [ ] P2 **rating / grade 取值范围多处重述**（`MAX_POST_RATING` 在路由、`ratingToInt` 在
+- [x] P2 **rating / grade 取值范围多处重述**（`MAX_POST_RATING` 在路由、`ratingToInt` 在
   backfill、`ANCHOR_*` 在 SQL 字面量）。
 - [ ] P2 **score 表 join 手写**，`ScorerSpec.joinSql` 只覆盖 LEFT JOIN → 补 inner / exists 变体。
 - [ ] P2 **进程级单例绕过 `c.var`**：sync 状态、queue-status 注册表（`stop()` 不注销）、
@@ -68,12 +69,12 @@ P3 = 清理。
   但只在 /settings 挂载 → "auto" 不跟随系统切换。存储 key 和默认值写了两遍。
 - [x] P1 **上传 / URL 导入后的失效比删除少**：facet 计数、底栏 stats、postCount 不刷新；
   URL 导入完成时组件自己 invalidate。→ 一个 `invalidateLibraryChanged(qc)`。
-- [ ] P1 **快捷键目录不是绑定点的来源**：`PostDetail.vue` 6 个绑定是字面量且已漂移（flip
+- [x] P1 **快捷键目录不是绑定点的来源**：`PostDetail.vue` 6 个绑定是字面量且已漂移（flip
   绑 `f`/`Shift+F`，目录写 `F`）；标注会话、App、MainSection 同样；Grade 不在目录里。
 - [x] P1 **从路由取 folder 5 种写法、对根目录 `'@'` 的处理互相矛盾**；取 post id 3 种写法
   （`Number` vs `parseInt`）。→ `routeFolder()` / `routePostId()`。
-- [ ] P2 数字键打分三份（`useScoreHotkeys`、Grade 的 `GRADES`、annotation keymap），都不读 `MAX_POST_SCORE`。
-- [ ] P2 rating / score 取值数组手写 ~8 处 → `ratings.ts` 导出 `RATING_LEVELS` / `SCORE_LEVELS`。
+- [x] P2 数字键打分三份（`useScoreHotkeys`、Grade 的 `GRADES`、annotation keymap），都不读 `MAX_POST_SCORE`。
+- [x] P2 rating / score 取值数组手写 ~8 处 → `ratings.ts` 导出 `RATING_LEVELS` / `SCORE_LEVELS`。
 - [ ] P2 排序列 4 处、默认排序与 reset 4 处 → 一张 `SORT_COLUMNS` 表 + `DEFAULT_SORT`。
 - [x] P2 `autoTagPost` 绕过 `invalidateTagWrite` 的优化，每次重取几 MB 的标签目录。
 - [x] P2 9 处 `if (resp.error) throw` 是死代码（client 配了 `throwOnError: true`）。
@@ -129,7 +130,7 @@ P3 = 清理。
 - [x] P3 过时注释指向已删模块（handlers.py / main.py / paths.py）。
 - [ ] P3 `server/scripts` 的 `sys.path.insert` ×8、只读开库 6 种写法。
 - [?] P3 `ipykernel` / `matplotlib` dev 依赖：仓库里没有 import，但 ipykernel 可能是你在这个 venv 上开 notebook 用的。
-- [ ] P3 cairnq 版本钉在三处（api、contracts、pyproject）无一致性检查。
+- [x] P3 cairnq 版本钉在三处（api、contracts、pyproject）无一致性检查。
 - [ ] P3 tsconfig：后端三份逐字相同、没有共享 base，缺 `noUnusedLocals` 等；`vite.config.ts` 不被类型检查。
 - [?] 根 `scripts/` 五套库同步脚本（rclone ×2、awscli、boto3 ×2）、两个 `.env`、三种解析器。
   删哪些取决于你实际在用哪个。
