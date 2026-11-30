@@ -54,3 +54,9 @@ def require(item: object, fields: dict[str, FieldTypes], *, where: str) -> None:
         if not isinstance(value, accepted) or (isinstance(value, bool) and bool not in accepted):
             msg = f"{where}: field {key!r} has type {type(value).__name__}"
             raise PayloadContractError(msg)
+
+
+def require_each(items: list, fields: dict[str, FieldTypes], *, where: str = "items") -> None:
+    """:func:`require` on every element of a payload list, named ``where[i]`` in errors."""
+    for i, item in enumerate(items):
+        require(item, fields, where=f"{where}[{i}]")

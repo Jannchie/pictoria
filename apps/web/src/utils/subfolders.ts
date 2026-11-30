@@ -6,6 +6,7 @@
  * the biggest ones, and a filter for the rest. Rendering every child as a
  * RouterLink put ~25k components above the grid and froze the page for 20 s.
  */
+import { ROOT_FOLDER } from './folderTree'
 
 export interface FolderNodeLike {
   name: string
@@ -15,14 +16,15 @@ export interface FolderNodeLike {
 }
 
 /**
- * Direct children of `folder` (`'@'` = root), walking the tree one path
- * segment at a time — works at any depth, not only for top-level folders.
+ * Direct children of `folder` (`ROOT_FOLDER`, `''` or the filter's `'.'` =
+ * root), walking the tree one path segment at a time — works at any depth,
+ * not only for top-level folders.
  */
 export function childrenOf<T extends FolderNodeLike>(root: T | null | undefined, folder: string): T[] {
   if (!root) {
     return []
   }
-  if (folder === '@' || folder === '' || folder === '.') {
+  if (folder === ROOT_FOLDER || folder === '' || folder === '.') {
     return (root.children ?? []) as T[]
   }
   let node: FolderNodeLike | undefined = root

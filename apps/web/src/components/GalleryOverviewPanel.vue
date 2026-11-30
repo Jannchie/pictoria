@@ -15,6 +15,7 @@ import {
   useCurrentFolder,
 } from '@/shared'
 import { galleryViewNameKey, isGalleryRoute, isLibraryView } from '@/shared/galleryView'
+import { ROOT_FOLDER } from '@/utils/folderTree'
 
 // Shown in the right pane whenever nothing is selected: a reading of the
 // *current view* — its name, how big it is and how its ratings are distributed,
@@ -40,14 +41,11 @@ const VIEW_ICONS: Record<string, string> = {
 }
 
 const scopeFolder = computed(() => {
-  if (route.meta.view !== 'dir') {
-    return
-  }
   const folder = currentFolder.value
-  if (!folder || folder === '@') {
+  if (folder === ROOT_FOLDER) {
     return
   }
-  return folder.split('/').at(-1) ?? folder
+  return folder.slice(folder.lastIndexOf('/') + 1)
 })
 const heading = computed(() => scopeFolder.value ?? t(galleryViewNameKey(route.meta.view)))
 const headingIcon = computed(() => {

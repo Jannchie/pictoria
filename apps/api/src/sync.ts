@@ -102,15 +102,16 @@ export async function scanLibrary(root: string, { log = defaultLog }: { log?: Lo
     for (const entry of entries) {
       if (isTop && entry.name.startsWith('.'))
         continue
+      const relChild = relDir === '.' ? entry.name : `${relDir}/${entry.name}`
       if (entry.isDirectory()) {
-        subdirs.push([path.join(dirPath, entry.name), relDir === '.' ? entry.name : `${relDir}/${entry.name}`])
+        subdirs.push([path.join(dirPath, entry.name), relChild])
         continue
       }
       // 目录 mtime 没变时不必再看文件 —— 但目录项还是要列一遍才能拿到子目录。
       if (reuse || !entry.isFile())
         continue
       // 拆法（含 `*.part` 不登记）与上传共用 `paths.ts` 的 `postTripleFor`。
-      const triple = postTripleFor(relDir === '.' ? entry.name : `${relDir}/${entry.name}`)
+      const triple = postTripleFor(relChild)
       if (triple)
         direct.push(triple)
     }

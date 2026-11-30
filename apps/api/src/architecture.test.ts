@@ -50,6 +50,11 @@ function specifiers(text: string): string[] {
   return out
 }
 
+/** 相对说明符解析成仓库内路径（`routes/x.ts` 里的 `'../db.js'` → `apps/api/src/db.js`），按目标比对而不是按拼写。 */
+function targets(s: Source): string[] {
+  return specifiers(s.text).filter(spec => spec.startsWith('.')).map(spec => path.posix.join(path.posix.dirname(s.rel), spec))
+}
+
 /** 去掉注释再找代码里的用法 —— 注释里提到 `console.log` 不算违规。 */
 function code(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
@@ -83,15 +88,15 @@ describe('backend architecture', () => {
   it('routes get process handles from c.var, never by importing the singletons', () => {
     // `db.ts` 的 getDb() / `tasks.ts` 的 getTasks() 是进程级单例；路由 import 它们就绕过了
     // `createApp({ db, tasks })` 的注入，测试里会悄悄打开真库（见 env.ts）。
-    const SINGLETONS = new Set(['../db.js', '../tasks.js', '../index.js'])
+    const SINGLETONS = new Set(['apps/api/src/db.js', 'apps/api/src/tasks.js', 'apps/api/src/index.js'])
     const found = violations(api.filter(s => s.rel.startsWith('apps/api/src/routes/')), s =>
-      specifiers(s.text).filter(spec => SINGLETONS.has(spec)))
+      targets(s).filter(t => SINGLETONS.has(t)))
     expect(found).toEqual([])
   })
 
   it('only index.ts opens the process-wide database handle', () => {
-    const found = violations(api.filter(s => !['apps/api/src/index.ts', 'apps/api/src/db.ts'].includes(s.rel)), s =>
-      specifiers(s.text).filter(spec => /(?:^|\/)db\.js$/.test(spec) && spec.startsWith('.')))
+    const found = violations(api.filter(s => s.rel !== 'apps/api/src/index.ts'), s =>
+      targets(s).filter(t => t === 'apps/api/src/db.js'))
     expect(found).toEqual([])
   })
 

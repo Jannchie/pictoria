@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import httpx
 
+import download
 from download import download_file
 
 if TYPE_CHECKING:
@@ -89,6 +90,22 @@ def test_a_404_is_permanent_and_not_retried(tmp_path: Path) -> None:
     assert download_file(_client(handler), "https://f/1.png", tmp_path / "1.png") == "failed"
     assert calls["n"] == 1
     assert list(tmp_path.iterdir()) == []
+
+
+def test_without_a_gate_a_rate_limit_backs_off_before_retrying(tmp_path: Path, monkeypatch) -> None:
+    # The gallery-dl path has no gate and 16 threads on one client: retrying a
+    # 429 at once would only hit the host that is turning us away harder.
+    slept: list[float] = []
+    monkeypatch.setattr(download.time, "sleep", slept.append)
+    script = [httpx.Response(429), httpx.Response(403), httpx.Response(200, content=BODY)]
+    calls = {"n": 0}
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return script[calls["n"] - 1]
+
+    assert download_file(_client(handler), "https://f/1.png", tmp_path / "1.png") == "downloaded"
+    assert slept == [download.UNGATED_THROTTLE_BACKOFF_S, download.UNGATED_THROTTLE_BACKOFF_S * 2]
 
 
 def test_exhausted_retries_fail_after_exactly_that_many_attempts(tmp_path: Path) -> None:

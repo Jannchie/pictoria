@@ -7,14 +7,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#141417" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f1f2f5" media="(prefers-color-scheme: light)" />
+  <!-- First paint only: the same key, default and attribute as src/shared/colorScheme.ts
+       (useColorMode takes over at boot; tokens.css derives color-scheme from data-scheme). -->
   <script>
-    var e =
-      window.matchMedia &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-    var t = localStorage.getItem('scheme') || 'auto'
-    var resolved = 'dark' === t || (e && 'light' !== t) ? 'dark' : 'light'
-    document.documentElement.dataset.scheme = resolved
-    document.documentElement.style.colorScheme = resolved
+    var t = 'dark'
+    try { t = localStorage.getItem('pictoria-color-scheme') || 'dark' } catch (err) {}
+    var osDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+    document.documentElement.dataset.scheme = t === 'light' || (t === 'auto' && !osDark) ? 'light' : 'dark'
   </script>
   <title>Pictoria</title>
 </head>

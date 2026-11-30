@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { useAPIError } from '@/composables/useAPIError'
 import { announce } from '@/shared/announce'
 import { routeFolder } from '@/shared/galleryView'
-import { uploadFile } from '@/shared/mutations'
+import { invalidateLibraryChanged, uploadFile } from '@/shared/mutations'
 import { ROOT_FOLDER } from '@/utils/folderTree'
 
 const { t } = useI18n()
@@ -41,7 +41,7 @@ const route = useRoute()
 // Where a drop lands: the open folder, or the library root (the upload API's
 // `null`) everywhere else.
 const baseFolder = computed(() => {
-  const folder = route.name === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  const folder = routeFolder(route.params)
   return folder === ROOT_FOLDER ? null : folder
 })
 
@@ -117,6 +117,8 @@ useEventListener(globalThis, 'drop', async (event: DragEvent) => {
     }
   }
   if (upload.saved > 0) {
+    // Counts, stats and the folder tree once per drop; uploadFile refreshed the lists per file.
+    invalidateLibraryChanged(queryClient)
     announce(t('dropOverlay.saved', { n: upload.saved }, upload.saved))
   }
 }, {

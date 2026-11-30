@@ -211,13 +211,12 @@ useHotkey('Escape', () => clearSelection(), {
 })
 
 const gridName = computed(() => {
-  const view = route.meta.view
-  const folder = view === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  const folder = routeFolder(route.params)
   if (folder !== ROOT_FOLDER) {
     // The folder's own name, not its whole path.
     return folder.slice(folder.lastIndexOf('/') + 1)
   }
-  return t(galleryViewNameKey(view))
+  return t(galleryViewNameKey(route.meta.view))
 })
 const gridLabel = computed(() => isTextSearchActive.value
   ? t('gallery.gridLabelSearch', { query: textSearchPrompt.value })

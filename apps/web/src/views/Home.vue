@@ -24,12 +24,11 @@ useEventListener('wheel', (event) => {
 // 画廊页的一级标题（视觉隐藏，给读屏的标题导航用）：目录路由显示目录路径，
 // 其余画廊路由用侧栏里同名入口的文案。
 const heading = computed(() => {
-  const view = route.meta.view
-  const folder = view === 'dir' ? routeFolder(route.params) : ROOT_FOLDER
+  const folder = routeFolder(route.params)
   if (folder !== ROOT_FOLDER) {
     return folder
   }
-  return t(galleryViewNameKey(view))
+  return t(galleryViewNameKey(route.meta.view))
 })
 </script>
 

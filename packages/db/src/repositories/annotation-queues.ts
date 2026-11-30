@@ -5,7 +5,6 @@
  * PairGraph 与并查集在 `pair-graph.ts`，它们的 SQL 在 `sampling-queries.ts`。
  */
 import type BetterSqlite3 from 'better-sqlite3'
-// 只取类型：annotations.ts 在运行时引用这里（advanceQueue），反过来只能是 type import。
 import type { Dimension, MutableKind, PairwiseStrategy } from './annotation-vocab.js'
 import type { QueueItemPost } from './post-rows.js'
 import { aliasedPostCols, MIN_PRESENTABLE_GROUP, postsById } from './post-rows.js'

@@ -290,17 +290,20 @@ describe('invalidateaggregates', () => {
 
   // The bug this replaced: an upload only refreshed the gallery, so the facet
   // counts, footer stats, post count and folder tree kept pre-upload numbers.
-  it('an upload refreshes the same aggregates as a delete', async () => {
+  // The drop handler calls invalidateLibraryChanged once per batch.
+  it('a finished upload batch refreshes the same aggregates as a delete', async () => {
     const keys = [...countKeys, queryKeys.tagsTotalCount({}), queryKeys.postsStats({}), queryKeys.postCount, queryKeys.folders]
     const afterDelete = await invalidatedAfter(keys, qc => deletePosts(qc, [1]))
     expect(afterDelete).toEqual(keys)
-    expect(await invalidatedAfter(keys, qc => uploadFile(qc, { file: new Blob() as File }))).toEqual(afterDelete)
     expect(await invalidatedAfter(keys, qc => invalidateLibraryChanged(qc))).toEqual(afterDelete)
   })
 
-  it('an upload refetches the gallery lists', async () => {
+  // Per file only the lists: the aggregates are whole-library COUNTs, and a
+  // dropped folder is hundreds of uploads.
+  it('each upload refetches the gallery lists and nothing library-wide', async () => {
     const list = queryKeys.posts({ folder: 'a' })
-    expect(await invalidatedAfter([list], qc => uploadFile(qc, { file: new Blob() as File }))).toEqual([list])
+    const aggregates = [queryKeys.postCount, ...countKeys, queryKeys.tagsTotalCount({})]
+    expect(await invalidatedAfter([list, ...aggregates], qc => uploadFile(qc, { file: new Blob() as File }))).toEqual([list])
   })
 })
 

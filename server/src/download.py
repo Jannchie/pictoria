@@ -18,7 +18,8 @@ Rate limiting is the caller's business through an optional :class:`Gate`
 (Danbooru's ``_Throttle``): with one, a 403/429 is waited out on the gate's own
 patience and does *not* consume a content attempt -- being turned away says
 nothing about whether this file is satisfiable. Without one, a 403/429 is just
-another retryable attempt.
+another retryable attempt, after a short exponential pause so a host that is
+turning us away isn't hit again at once by every download thread.
 """
 
 from __future__ import annotations
@@ -39,6 +40,9 @@ log = logging.getLogger(__name__)
 RATE_LIMITED = (httpx.codes.FORBIDDEN, httpx.codes.TOO_MANY_REQUESTS)
 
 Attempt = Literal["ok", "retry", "throttled", "failed"]
+
+#: Pause before retrying a 403/429 when there is no gate: 0.5 s, then 1 s, ...
+UNGATED_THROTTLE_BACKOFF_S = 0.5
 
 
 class Gate(Protocol):
@@ -140,6 +144,8 @@ def download_file(  # noqa: PLR0913 -- every knob is keyword-only and has a defa
                 break
             continue
         attempt += 1
+        if outcome == "throttled" and attempt < retries:
+            time.sleep(UNGATED_THROTTLE_BACKOFF_S * 2 ** (attempt - 1))
         if outcome in {"retry", "throttled"}:
             continue
         if outcome == "failed":

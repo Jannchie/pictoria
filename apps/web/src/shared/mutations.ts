@@ -541,20 +541,12 @@ export const TAG_BULK_LIMIT = 5000
 
 /**
  * Whether every cached tag catalogue already lists all of `tagNames` (no
- * catalogue cached counts as yes; `null` = the names aren't known, so no).
+ * catalogue cached counts as yes). A tag click checks one name, so the
+ * catalogue (100k+ entries) is scanned rather than copied into a Set.
  */
-function catalogueHasTags(qc: QueryClient, tagNames: readonly string[] | null): boolean {
-  if (tagNames === null) {
-    return qc.getQueriesData({ queryKey: queryKeys.tagsRoot }).every(([, tags]) => !tags)
-  }
+function catalogueHasTags(qc: QueryClient, tagNames: readonly string[]): boolean {
   return qc.getQueriesData<{ name: string }[]>({ queryKey: queryKeys.tagsRoot })
-    .every(([, tags]) => {
-      if (!tags) {
-        return true
-      }
-      const known = new Set(tags.map(tag => tag.name))
-      return tagNames.every(name => known.has(name))
-    })
+    .every(([, tags]) => !tags || tagNames.every(name => tags.some(tag => tag.name === name)))
 }
 
 /**
@@ -565,7 +557,7 @@ function catalogueHasTags(qc: QueryClient, tagNames: readonly string[] | null): 
  * refetching the whole multi-MB catalogue after every tag click was the
  * expensive part.
  */
-function invalidateTagWrite(qc: QueryClient, ids: readonly number[], tagNames: readonly string[] | null): void {
+function invalidateTagWrite(qc: QueryClient, ids: readonly number[], tagNames: readonly string[]): void {
   const idSet = new Set(ids)
   const { match } = queryKeys
   qc.invalidateQueries({ predicate: ({ queryKey: k }) => match.post(k, idSet) || match.count(k, 'tags') })
@@ -709,8 +701,8 @@ export async function computeScore(qc: QueryClient, kind: ScorerKind, postId: nu
  * post with its tags after tagging, so every tag it now has is checked.
  */
 export async function autoTagPost(qc: QueryClient, postId: number): Promise<void> {
-  const { data } = await v2AutoTags({ path: { post_id: postId } })
-  invalidateTagWrite(qc, [postId], data?.tags.map(tag => tag.tagInfo.name) ?? null)
+  const { data } = await v2AutoTags({ path: { post_id: postId }, throwOnError: true })
+  invalidateTagWrite(qc, [postId], data.tags.map(tag => tag.tagInfo.name))
 }
 
 /** Auto-caption one post. */
@@ -722,13 +714,14 @@ export async function autoCaptionPost(qc: QueryClient, postId: number): Promise<
 // ---- 入库：上传 / URL 导入 / 访问记录 ----
 
 /**
- * Upload one file into the library. Invalidates per file, as the drop handler
- * always has (a drop is a handful of files, and each one should show up as
- * soon as it lands) — the gallery and every aggregate a delete refreshes.
+ * Upload one file into the library. Only the post lists refetch per file, so
+ * each picture shows up as soon as it lands; the library-wide aggregates are
+ * whole-library COUNTs, so the caller refreshes them once per batch with
+ * `invalidateLibraryChanged` (a dropped folder is hundreds of uploads).
  */
 export async function uploadFile(qc: QueryClient, body: V2UploadFileData['body']): Promise<void> {
   await v2UploadFile({ body })
-  invalidateLibraryChanged(qc)
+  qc.invalidateQueries({ queryKey: queryKeys.postsRoot })
 }
 
 /**

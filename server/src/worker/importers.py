@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 from paths import library_root, pictoria_dir, resolve_inside
 from utils import SUPPORTED_IMAGE_EXTS
-from worker.payload import FieldTypes, require
+from worker.payload import FieldTypes, require, require_each
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -272,8 +272,7 @@ async def handle_danbooru_download(payload: dict[str, Any]) -> dict[str, Any]:
     persisted (the API died between the two) heals on the next run.
     """
     require(payload, {"items": list, "saveDir": str}, where="danbooru-download")
-    for i, it in enumerate(payload["items"]):
-        require(it, _DANBOORU_DOWNLOAD_ITEM, where=f"items[{i}]")
+    require_each(payload["items"], _DANBOORU_DOWNLOAD_ITEM)
     # Same containment rule as every other payload path: the importer writes
     # files, and a ``saveDir`` outside the library is not somewhere it may.
     save_dir = resolve_inside(payload["saveDir"])
@@ -377,8 +376,7 @@ async def handle_url_download(payload: dict[str, Any]) -> dict[str, Any]:
     raw_items = payload["items"]
     if not raw_items:
         return {"rows": [], "downloaded": 0, "failed": 0}
-    for i, r in enumerate(raw_items):
-        require(r, _GALLERY_DL_ITEM, where=f"items[{i}]")
+    require_each(raw_items, _GALLERY_DL_ITEM)
 
     save_dir = resolve_inside(payload["saveDir"])
     file_path_str = payload["filePathStr"]

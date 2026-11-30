@@ -29,7 +29,7 @@ import numpy as np
 from paths import library_root, pictoria_dir, resolve_inside
 from worker.codec import decode_vector, encode_vector
 from worker.ladder import SystemicBatchError, classify, run_with_fallback
-from worker.payload import NUMBER, FieldTypes, require
+from worker.payload import NUMBER, FieldTypes, require, require_each
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -71,8 +71,7 @@ async def handle_silva(payload: dict[str, Any]) -> dict[str, Any]:
     items = payload["items"]
     if not items:
         return {"scores": []}
-    for i, item in enumerate(items):
-        require(item, _SCORE_ITEM, where=f"items[{i}]")
+    require_each(items, _SCORE_ITEM)
 
     # Stacked into one [N, 1152] array rather than handed over as a list of
     # arrays: that is the shape the head wants anyway, and it makes the width
@@ -274,8 +273,8 @@ async def handle_dedup(payload: dict[str, Any]) -> dict[str, Any]:
         where="dedup",
     )
     path = resolve_inside(payload["matrixPath"])
-    count = int(payload["count"])
-    dim = int(payload["dim"])
+    count = payload["count"]
+    dim = payload["dim"]
     if count < 2:  # noqa: PLR2004
         return {"pairs": []}
 
@@ -286,7 +285,7 @@ async def handle_dedup(payload: dict[str, Any]) -> dict[str, Any]:
         find_near_pairs,
         matrix,
         float(payload["threshold"]),
-        int(payload["chunkSize"]),
+        payload["chunkSize"],
         max_per_row=int(payload.get("maxPerRow") or 0),
     )
     return {"pairs": pairs}

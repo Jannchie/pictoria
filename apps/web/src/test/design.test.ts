@@ -276,12 +276,8 @@ describe('no default-palette colour utilities', () => {
   const PROPERTY = 'text|bg|border(?:-[trblxyse])?|outline|ring(?:-offset)?|fill|stroke|divide|accent|caret|decoration|placeholder|from|via|to|shadow'
   const NAMED_COLOR = new RegExp(String.raw`(?<![\w-])(?:${PROPERTY})-(?:${PALETTE})(?:-\d{2,3})?(?:\/\d+)?(?![\w-])`, 'g')
 
-  // file (short name) → named-colour utilities that are knowingly exempt (with reason).
-  const ALLOW: Record<string, Set<string>> = {}
-
   it('every colour utility in components / views / ui is a theme token', () => {
-    const violations = findViolations(NAMED_COLOR, (file, m) =>
-      !inScope(file) || (ALLOW[shortName(file)]?.has(m[0]) ?? false))
+    const violations = findViolations(NAMED_COLOR, file => !inScope(file))
     expect(violations, 'default-palette colour utility (use the --p-* theme colours: text-fg, bg-surface-*, text-danger, …)').toEqual([])
   })
 })
