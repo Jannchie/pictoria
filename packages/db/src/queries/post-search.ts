@@ -27,7 +27,7 @@ const VIRTUAL_SORT_COLUMNS = new Set<string>([...FILTERABLE_SCORERS.map(orderCol
 
 export interface PostFilterWithOrder extends PostFilter {
   orderBy?: string | null
-  order?: 'asc' | 'desc' | 'random' | null
+  order?: 'asc' | 'desc' | 'random'
   orderSeed?: number | null
   sortDirection?: 'asc' | 'desc' | null
 }

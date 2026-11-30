@@ -5,7 +5,7 @@
  * 每个字段的 `description` hey-api 会转成 TS 上的 JSDoc，漏掉不影响类型，但编辑器里
  * 的悬停提示会空掉。
  */
-import type { FilterableScorerKey } from '@pictoria/db'
+import type { FilterableScorerKey, PostFilter, PostFilterWithOrder } from '@pictoria/db'
 import { z } from '@hono/zod-openapi'
 import { FILTERABLE_SCORERS, levelsField, ORDERABLE_COLUMNS } from '@pictoria/db'
 import { DEFAULT_LANG } from './tag-i18n.js'
@@ -71,3 +71,12 @@ export const TextSearchRequestSchema = z
     query: z.string().default('').optional().describe("Natural-language search prompt."),
   })
   .openapi('TextSearchRequest')
+
+// zod 推断出的请求体类型必须与 `@pictoria/db` 的 `PostFilter` / `PostFilterWithOrder`
+// **完全相同**（不只是可赋值：可选字段两边任一侧多一个，单向赋值照样通过）。路由把
+// `c.req.valid('json')` 直接交给 db 查询，不做 cast —— 任何一边加字段、改取值，
+// 这两行就让 `tsc` 失败。
+type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false
+type Assert<T extends true> = T
+type _PostFilterMatchesDb = Assert<Equal<z.infer<typeof PostFilterSchema>, PostFilter>>
+type _PostFilterWithOrderMatchesDb = Assert<Equal<z.infer<typeof PostFilterWithOrderSchema>, PostFilterWithOrder>>

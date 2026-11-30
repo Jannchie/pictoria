@@ -11,7 +11,6 @@ import {
   FILTERABLE_SCORERS,
   pascalKey,
   urlSlug,
-  type PostFilter as DbPostFilter,
 } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { PostFilterSchema as PostFilter, TagCountRequestSchema as TagCountRequest } from '../filter-schema.js'
@@ -62,7 +61,7 @@ postCountsRoutes.openapi(
     request: { body: filterBody() },
     responses: jsonOk(CountPostsResponse),
   }),
-  async c => c.json({ count: await c.var.reads.countPosts(c.req.valid('json') as DbPostFilter) }, 200),
+  async c => c.json({ count: await c.var.reads.countPosts(c.req.valid('json')) }, 200),
 )
 
 /** rating / score / extension 三个都是同一条 GROUP BY，只是列不同。 */
@@ -83,7 +82,7 @@ for (const facet of columnFacets) {
       request: { body: filterBody() },
       responses: jsonOk(z.array(facet.schema)),
     }),
-    async c => c.json(await c.var.reads.countByColumn(facet.column, c.req.valid('json') as DbPostFilter), 200),
+    async c => c.json(await c.var.reads.countByColumn(facet.column, c.req.valid('json')), 200),
   )
 }
 
@@ -109,7 +108,7 @@ for (const facet of bucketFacets) {
       request: { body: filterBody() },
       responses: jsonOk(z.array(facet.schema)),
     }),
-    async c => c.json(await c.var.reads.countByScorerBucket(c.req.valid('json') as DbPostFilter, facet.scorer.name), 200),
+    async c => c.json(await c.var.reads.countByScorerBucket(c.req.valid('json'), facet.scorer.name), 200),
   )
 }
 
@@ -124,7 +123,7 @@ postCountsRoutes.openapi(
     responses: jsonOk(PostStatsResponse),
   }),
   async (c) => {
-    const s = await c.var.reads.aggregateStats(c.req.valid('json') as DbPostFilter)
+    const s = await c.var.reads.aggregateStats(c.req.valid('json'))
     return c.json({
       total: s.total,
       avgScore: s.avg_score,
@@ -156,7 +155,7 @@ postCountsRoutes.openapi(
     // 搜索框的三个字段摘掉，剩下的才是过滤器：结果缓存按过滤器签名（`read-cache.ts`），
     // 敲字只换 query，不该让它算成另一个过滤器。
     const { query, limit, lang, ...filter } = c.req.valid('json')
-    const rows = await c.var.reads.countByTag(filter as DbPostFilter, {
+    const rows = await c.var.reads.countByTag(filter, {
       query: query ?? '',
       limit: limit ?? 50,
       extraNames: searchTagsByTranslation(query ?? '', lang ?? DEFAULT_LANG),

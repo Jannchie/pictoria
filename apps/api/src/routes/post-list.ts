@@ -3,7 +3,7 @@
  */
 import { createRoute, z } from '@hono/zod-openapi'
 import { decodeVector, textEmbedTask } from '@pictoria/contracts'
-import { listPaginated, listSimpleByIdsPreservingOrder, searchPosts, type PostFilter as DbPostFilter, type PostFilterWithOrder } from '@pictoria/db'
+import { listPaginated, listSimpleByIdsPreservingOrder, searchPosts } from '@pictoria/db'
 import { newRoutes } from '../env.js'
 import { PostFilterWithOrderSchema, TextSearchRequestSchema as TextSearchRequest } from '../filter-schema.js'
 import { OK, errors } from '../openapi.js'
@@ -72,7 +72,7 @@ postListRoutes.openapi(
   }),
   (c) => {
     const { limit, offset } = c.req.valid('query')
-    const f = c.req.valid('json') as PostFilterWithOrder
+    const f = c.req.valid('json')
     return c.json(searchPosts(c.var.db, f, { limit, offset }).map(toPostSimple), 200)
   },
 )
@@ -164,7 +164,7 @@ postListRoutes.openapi(
     })
 
     // 整库 KNN，走读线程（`c.var.reads`），不占事件循环。
-    const rows = await c.var.reads.searchByTextVector(decodeVector(embedding), data as DbPostFilter, { limit })
+    const rows = await c.var.reads.searchByTextVector(decodeVector(embedding), data, { limit })
     // SigLIP 官方的打分方式：sigmoid(scale * cos + bias)。向量在源头就已 L2 归一化
     // （ai/siglip_embed.py），所以 vec0 的余弦距离恰好是 (1 - cos)，能直接反推 cos。
     for (const r of rows) {
